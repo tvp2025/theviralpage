@@ -1,0 +1,221 @@
+"""Daily trend discovery, deduplication, and AdSense-policy topic filtering."""
+
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import re
+from typing import Iterable
+import xml.etree.ElementTree as ET
+
+import requests
+
+USER_AGENT = "TheViralPageBot/2.0 (+https://www.theviralpage.com)"
+
+# Keywords blocked to keep content strictly compliant with Google AdSense policies
+BLOCKED_KEYWORDS = (
+    "spyware",
+    "stalkerware",
+    "keylogger",
+    "monitor calls",
+    "monitor texts",
+    "hack account",
+    "crack password",
+    "pirated",
+    "torrent",
+    "casino",
+    "gambling",
+    "sportsbook",
+    "porn",
+    "onlyfans leak",
+    "nsfw",
+    "suicide",
+    "self-harm",
+    "gore",
+    "cryptocurrency scam",
+)
+
+REDDIT_SOURCES = (
+    ("popculturechat", "Trends"),
+    ("OutOfTheLoop", "Trends"),
+    ("movies", "Movies"),
+    ("technology", "Technology"),
+)
+
+
+@dataclass(frozen=True)
+class TrendTopic:
+    """A candidate trending story discovered from public feeds."""
+
+    title: str
+    category: str
+    source: str
+    summary: str = ""
+    reference_url: str = ""
+    score: float = 0.0
+
+    @property
+    def normalized_key(self) -> str:
+        return normalize_topic_key(self.title)
+
+
+def normalize_topic_key(text: str) -> str:
+    """Normalize a headline into alphanumeric tokens for duplicate detection."""
+    cleaned = re.sub(r"[^a-z0-9\s]+", " ", text.lower())
+    return " ".join(cleaned.split())
+
+
+def is_adsense_safe(text: str) -> bool:
+    """Return False if the topic contains policy-risky keywords."""
+    lowered = text.lower()
+    return not any(bad in lowered for bad in BLOCKED_KEYWORDS)
+
+
+def is_duplicate_topic(candidate: str, existing_titles: Iterable[str]) -> bool:
+    """Check exact or high-overlap token similarity against existing posts."""
+    cand_tokens = set(normalize_topic_key(candidate).split())
+    if not cand_tokens:
+        return True
+    for existing in existing_titles:
+        existing_tokens = set(normalize_topic_key(existing).split())
+        if not existing_tokens:
+            continue
+        overlap = len(cand_tokens & existing_tokens) / max(1, min(len(cand_tokens), len(existing_tokens)))
+        if overlap >= 0.7:
+            return True
+    return False
+
+
+def fetch_google_trends(geo: str = "US", timeout: int = 15) -> list[TrendTopic]:
+    """Fetch daily trending searches from Google Trends public RSS feed."""
+    url = f"https://trends.google.com/trending/rss?geo={geo}"
+    resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
+    resp.raise_for_status()
+    return parse_google_trends_rss(resp.text)
+
+
+def parse_google_trends_rss(xml_text: str) -> list[TrendTopic]:
+    """Parse Google Trends RSS XML into TrendTopic items."""
+    root = ET.fromstring(xml_text)
+    ns = {"ht": "https://trends.google.com/trending/rss"}
+    topics: list[TrendTopic] = []
+    for idx, item in enumerate(root.findall("./channel/item")):
+        title = (item.findtext("title") or "").strip()
+        if not title:
+            continue
+        traffic = (item.findtext("ht:approx_traffic", namespaces=ns) or "").strip()
+        news_title = (item.findtext("ht:news_item/ht:news_item_title", namespaces=ns) or "").strip()
+        news_url = (item.findtext("ht:news_item/ht:news_item_url", namespaces=ns) or "").strip()
+        summary = f"{news_title} ({traffic} searches)".strip() if news_title else f"Trending search ({traffic})"
+        topics.append(
+            TrendTopic(
+                title=title,
+                category="Trends",
+                source="Google Trends",
+                summary=summary,
+                reference_url=news_url,
+                score=100.0 - idx,
+            )
+        )
+    return topics
+
+
+def fetch_reddit_trends(timeout: int = 15) -> list[TrendTopic]:
+    """Fetch top daily posts from curated subreddits."""
+    topics: list[TrendTopic] = []
+    for subreddit, category in REDDIT_SOURCES:
+        url = f"https://www.reddit.com/r/{subreddit}/top.json?t=day&limit=8"
+        resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
+        resp.raise_for_status()
+        payload = resp.json()
+        topics.extend(parse_reddit_listing(payload, subreddit=subreddit, category=category))
+    return topics
+
+
+def parse_reddit_listing(payload: dict, subreddit: str, category: str) -> list[TrendTopic]:
+    """Parse Reddit listing JSON into TrendTopic objects."""
+    topics: list[TrendTopic] = []
+    children = payload.get("data", {}).get("children", [])
+    for child in children:
+        data = child.get("data", {})
+        if data.get("over_18") or data.get("stickied"):
+            continue
+        title = (data.get("title") or "").strip()
+        if not title:
+            continue
+        ups = float(data.get("ups", 0))
+        permalink = data.get("permalink", "")
+        ref_url = f"https://www.reddit.com{permalink}" if permalink else ""
+        selftext = (data.get("selftext") or "").strip()[:350]
+        topics.append(
+            TrendTopic(
+                title=title,
+                category=category,
+                source=f"r/{subreddit}",
+                summary=selftext or f"Popular discussion on r/{subreddit}",
+                reference_url=ref_url,
+                score=min(95.0, ups / 100.0),
+            )
+        )
+    return topics
+
+
+def fetch_existing_blog_titles(blog_url: str, timeout: int = 15) -> list[str]:
+    """Read recent post titles from the live Blogger JSON feed to avoid repeats."""
+    feed_url = f"{blog_url.rstrip('/')}/feeds/posts/default?alt=json&max-results=50"
+    resp = requests.get(feed_url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
+    resp.raise_for_status()
+    entries = resp.json().get("feed", {}).get("entry", [])
+    return [e.get("title", {}).get("$t", "").strip() for e in entries if e.get("title", {}).get("$t")]
+
+
+def load_local_history(history_path: Path) -> list[str]:
+    """Load previously published topic titles from local JSON history."""
+    if not history_path.exists():
+        return []
+    data = json.loads(history_path.read_text(encoding="utf-8"))
+    return [item.get("title", "") for item in data.get("posts", []) if item.get("title")]
+
+
+def save_local_history(history_path: Path, entries: list[dict]) -> None:
+    """Persist published post metadata to history JSON."""
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    existing = {"posts": []}
+    if history_path.exists():
+        existing = json.loads(history_path.read_text(encoding="utf-8"))
+    existing["posts"] = (entries + existing.get("posts", []))[:200]
+    history_path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
+
+
+def discover_topics(
+    blog_url: str,
+    history_path: Path,
+    geo: str = "US",
+    limit: int = 1,
+) -> list[TrendTopic]:
+    """Gather, filter, deduplicate, and rank daily trend candidates."""
+    candidates: list[TrendTopic] = []
+    for fetcher in (lambda: fetch_google_trends(geo=geo), fetch_reddit_trends):
+        try:
+            candidates.extend(fetcher())
+        except Exception:
+            continue
+
+    existing_titles: list[str] = load_local_history(history_path)
+    try:
+        existing_titles.extend(fetch_existing_blog_titles(blog_url))
+    except Exception:
+        pass
+
+    selected: list[TrendTopic] = []
+    seen_titles = list(existing_titles)
+    for topic in sorted(candidates, key=lambda t: t.score, reverse=True):
+        if not is_adsense_safe(f"{topic.title} {topic.summary}"):
+            continue
+        if is_duplicate_topic(topic.title, seen_titles):
+            continue
+        selected.append(topic)
+        seen_titles.append(topic.title)
+        if len(selected) >= limit:
+            break
+
+    return selected

@@ -1,0 +1,197 @@
+"""Policy-safe viral article generator and HTML sanitizer."""
+
+from dataclasses import dataclass
+import html
+import json
+import re
+from typing import Optional
+
+import requests
+
+from automation.config import Config
+from automation.trends import TrendTopic
+
+SYSTEM_PROMPT = """You are the senior digital culture editor for The Viral Page (theviralpage.com).
+Write an engaging, original, AdSense-policy-compliant article explaining a current trending topic.
+
+Rules:
+1. Return ONLY valid JSON with keys: "title", "meta_description", "category", "labels", "html_body".
+2. "category" must be one of: "Trends", "Movies", "Technology", "Reddit".
+3. "labels" must be an array of 2-3 short labels including the category and "Article".
+4. "html_body" must be clean semantic HTML using ONLY: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <a>.
+5. Structure "html_body" with 4 clear sections:
+   - Opening hook paragraph explaining what happened or why everyone is talking about it
+   - <h2>Why It's Going Viral</h2>
+   - <h2>Key Context &amp; Takeaways</h2> (include a <ul> bullet list)
+   - <h2>What People Are Saying</h2> (end with a brief question inviting readers to share their thoughts in the comments)
+6. Target 450-650 words. Keep tone informative, lively, and family-friendly / advertiser-safe.
+7. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
+"""
+
+# Patterns stripped if an LLM ever leaks citation artifacts or unsafe tags
+ARTIFACT_PATTERNS = (
+    re.compile(r"\?utm_source=chatgpt\.com", re.IGNORECASE),
+    re.compile(r"\b[A-Za-z0-9 ]+\+\d+(?:[A-Za-z0-9 ]+\+\d+)*"),
+    re.compile(r"```(?:html|json)?", re.IGNORECASE),
+    re.compile(r"```"),
+)
+
+
+@dataclass(frozen=True)
+class GeneratedArticle:
+    """Structured article ready for publishing to Blogger."""
+
+    title: str
+    meta_description: str
+    category: str
+    labels: list[str]
+    html_body: str
+    cover_image_url: str = ""
+
+
+def sanitize_html_body(raw_html: str) -> str:
+    """Remove scripts, h1s, markdown fences, and accidental AI citation artifacts."""
+    cleaned = raw_html.strip()
+    for pattern in ARTIFACT_PATTERNS:
+        cleaned = pattern.sub("", cleaned)
+    cleaned = re.sub(r"<script\b[^>]*>.*?</script>", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    cleaned = re.sub(r"<style\b[^>]*>.*?</style>", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    cleaned = re.sub(r"<(/?)h1\b", r"<\1h2", cleaned, flags=re.IGNORECASE)
+    return cleaned.strip()
+
+
+def _extract_json_object(raw_text: str) -> dict:
+    """Extract a JSON payload even if wrapped in prose or fences."""
+    cleaned = raw_text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start == -1 or end == -1:
+        raise ValueError("LLM response did not contain a JSON object.")
+    return json.loads(cleaned[start : end + 1])
+
+
+def _call_gemini(prompt: str, config: Config, timeout: int = 45) -> str:
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{config.gemini_model}:generateContent?key={config.gemini_api_key}"
+    )
+    payload = {
+        "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.7,
+            "responseMimeType": "application/json",
+        },
+    }
+    resp = requests.post(url, json=payload, timeout=timeout)
+    resp.raise_for_status()
+    data = resp.json()
+    return data["candidates"][0]["content"]["parts"][0]["text"]
+
+
+def _call_openai(prompt: str, config: Config, timeout: int = 45) -> str:
+    resp = requests.post(
+        "https://api.openai.com/v1/chat/completions",
+        headers={"Authorization": f"Bearer {config.openai_api_key}"},
+        json={
+            "model": config.openai_model,
+            "temperature": 0.7,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+        },
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    return resp.json()["choices"][0]["message"]["content"]
+
+
+def build_template_fallback(topic: TrendTopic) -> dict:
+    """Deterministic fallback article when no LLM key is configured (useful for dry-runs)."""
+    safe_title = html.escape(topic.title)
+    safe_summary = html.escape(topic.summary or "Readers across social platforms are discussing this story today.")
+    safe_source = html.escape(topic.source)
+    ref_link = (
+        f'<p>Source context: <a href="{html.escape(topic.reference_url)}" rel="noopener noreferrer" target="_blank">{safe_source}</a></p>'
+        if topic.reference_url
+        else ""
+    )
+    body = (
+        f"<p><strong>{safe_title}</strong> has surged across social feeds today, drawing widespread curiosity from readers and creators alike.</p>"
+        f"<h2>Why It's Going Viral</h2>"
+        f"<p>{safe_summary}</p>"
+        f"<h2>Key Context &amp; Takeaways</h2>"
+        f"<ul>"
+        f"<li><strong>Topic Category:</strong> {html.escape(topic.category)}</li>"
+        f"<li><strong>Primary Momentum:</strong> Highlighted via {safe_source}</li>"
+        f"<li><strong>Why Readers Care:</strong> Fast-moving conversations around culture, entertainment, and digital trends.</li>"
+        f"</ul>"
+        f"{ref_link}"
+        f"<h2>What People Are Saying</h2>"
+        f"<p>Have you seen this trend on your feed today? Share your perspective in the comments below.</p>"
+    )
+    return {
+        "title": topic.title,
+        "meta_description": f"Why {topic.title} is trending today and what you need to know.",
+        "category": topic.category,
+        "labels": ["Article", topic.category],
+        "html_body": body,
+    }
+
+
+def generate_article(
+    topic: TrendTopic,
+    config: Config,
+    cover_image_url: str = "",
+) -> GeneratedArticle:
+    """Generate and sanitize a full HTML article for the given TrendTopic."""
+    user_prompt = (
+        f"Trending Topic: {topic.title}\n"
+        f"Suggested Category: {topic.category}\n"
+        f"Source: {topic.source}\n"
+        f"Context Snippet: {topic.summary}\n"
+        f"Reference URL: {topic.reference_url}\n"
+        "Write an original, engaging explainer article following all system rules."
+    )
+
+    raw_data: Optional[dict] = None
+    if config.llm_provider == "gemini" and config.gemini_api_key:
+        raw_data = _extract_json_object(_call_gemini(user_prompt, config))
+    elif config.llm_provider == "openai" and config.openai_api_key:
+        raw_data = _extract_json_object(_call_openai(user_prompt, config))
+    elif config.gemini_api_key:
+        raw_data = _extract_json_object(_call_gemini(user_prompt, config))
+    elif config.openai_api_key:
+        raw_data = _extract_json_object(_call_openai(user_prompt, config))
+    else:
+        raw_data = build_template_fallback(topic)
+
+    title = str(raw_data.get("title") or topic.title).strip()
+    category = str(raw_data.get("category") or topic.category).strip()
+    labels = [str(lbl).strip() for lbl in raw_data.get("labels", ["Article", category]) if str(lbl).strip()]
+    if category not in labels:
+        labels.append(category)
+
+    body_html = sanitize_html_body(str(raw_data.get("html_body") or ""))
+    if cover_image_url:
+        escaped_url = html.escape(cover_image_url)
+        escaped_alt = html.escape(title)
+        hero_figure = (
+            f'<figure class="post-hero-image">'
+            f'<img src="{escaped_url}" alt="{escaped_alt}" loading="eager"/>'
+            f"</figure>\n"
+        )
+        body_html = hero_figure + body_html
+
+    return GeneratedArticle(
+        title=title,
+        meta_description=str(raw_data.get("meta_description") or "").strip()[:160],
+        category=category,
+        labels=labels[:5],
+        html_body=body_html,
+        cover_image_url=cover_image_url,
+    )
