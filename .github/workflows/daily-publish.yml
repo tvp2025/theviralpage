@@ -1,0 +1,84 @@
+name: Daily Viral Page Publisher
+
+on:
+  schedule:
+    # Runs daily at 13:00 UTC (9:00 AM US Eastern / 11:00 PM AEST)
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+    inputs:
+      posts_per_day:
+        description: "Number of posts to generate"
+        required: false
+        default: "1"
+      dry_run:
+        description: "Run without publishing to Blogger"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish-daily:
+    runs-on: ubuntu-latest
+    env:
+      BLOG_URL: "https://www.theviralpage.com"
+      POSTS_PER_DAY: ${{ github.event.inputs.posts_per_day || vars.POSTS_PER_DAY || '1' }}
+      TRENDS_GEO: ${{ vars.TRENDS_GEO || 'US' }}
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'gemini' }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      PUBLISH_MODE: ${{ github.event.inputs.dry_run == 'true' && 'dry_run' || vars.PUBLISH_MODE || 'blogger_api' }}
+      PUBLISH_AS_DRAFT: ${{ vars.PUBLISH_AS_DRAFT || 'false' }}
+      BLOGGER_BLOG_ID: ${{ secrets.BLOGGER_BLOG_ID }}
+      BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
+      BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
+      BLOGGER_REFRESH_TOKEN: ${{ secrets.BLOGGER_REFRESH_TOKEN }}
+      SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.gmail.com' }}
+      SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      BLOGGER_MAIL_ADDRESS: ${{ secrets.BLOGGER_MAIL_ADDRESS }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Stage daily trending articles & covers
+        run: python -m automation.run_daily --stage-only /tmp/staged_posts.json
+
+      - name: Push cover images so raw URLs resolve live
+        if: env.PUBLISH_MODE != 'dry_run'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add assets/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: add daily cover assets"
+            git push
+          fi
+
+      - name: Publish staged posts to Blogger
+        run: python -m automation.run_daily --publish-staged /tmp/staged_posts.json
+
+      - name: Save publishing history
+        if: env.PUBLISH_MODE != 'dry_run'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/published_history.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update published history"
+            git push
+          fi
