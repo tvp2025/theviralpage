@@ -1,0 +1,135 @@
+"""Tests for the Blogger XML theme, trend discovery, sanitizer, cover generator, and dry-run pipeline."""
+
+from pathlib import Path
+import re
+import tempfile
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+from PIL import Image
+
+from automation.config import Config
+from automation.cover_image import generate_cover_png
+from automation.generator import sanitize_html_body
+from automation.run_daily import run_daily
+from automation.trends import (
+    TrendTopic,
+    is_adsense_safe,
+    is_duplicate_topic,
+    parse_google_trends_rss,
+    parse_reddit_listing,
+)
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class TestThemeAndPipeline(unittest.TestCase):
+    def test_blogger_theme_is_valid_xml_and_responsive(self) -> None:
+        theme_path = REPO_ROOT / "theme" / "theviralpage-theme.xml"
+        raw = theme_path.read_text(encoding="utf-8")
+        xml_body = re.sub(r"<\?xml[^>]*\?>\s*", "", raw)
+        xml_body = re.sub(r"<!DOCTYPE[^>]*>\s*", "", xml_body)
+        root = ET.fromstring(xml_body)
+
+        self.assertTrue(root.tag.endswith("html"))
+        self.assertIn("width=device-width, initial-scale=1", raw)
+        self.assertIn("https://www.tiktok.com/embed.js", raw)
+        self.assertIn("<b:widget id='Blog1'", raw)
+        self.assertIsNone(re.search(r"<script\b[^>]*/>", raw))
+
+    def test_google_trends_rss_and_safety_filters(self) -> None:
+        sample_rss = """<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0" xmlns:ht="https://trends.google.com/trending/rss">
+          <channel>
+            <item>
+              <title>Lola Young Messy Tour</title>
+              <ht:approx_traffic>50,000+</ht:approx_traffic>
+              <ht:news_item>
+                <ht:news_item_title>Lola Young announces new dates</ht:news_item_title>
+                <ht:news_item_url>https://example.com/lola</ht:news_item_url>
+              </ht:news_item>
+            </item>
+          </channel>
+        </rss>"""
+        topics = parse_google_trends_rss(sample_rss)
+        self.assertEqual(len(topics), 1)
+        self.assertEqual(topics[0].title, "Lola Young Messy Tour")
+        self.assertIn("50,000+", topics[0].summary)
+
+        self.assertTrue(is_adsense_safe("Mission Impossible Final Reckoning Box Office"))
+        self.assertFalse(is_adsense_safe("How to install spyware to monitor calls and texts"))
+        self.assertTrue(is_duplicate_topic("Lola Young Messy TikTok Trend", ["Lola Young: Messy TikTok Trend"]))
+        self.assertFalse(is_duplicate_topic("New Sci-Fi Movie Trailer", ["Lola Young Messy TikTok Trend"]))
+
+    def test_reddit_listing_skips_nsfw_and_stickied(self) -> None:
+        payload = {
+            "data": {
+                "children": [
+                    {"data": {"title": "Pinned Rules", "stickied": True, "over_18": False, "ups": 500}},
+                    {"data": {"title": "NSFW Leak", "stickied": False, "over_18": True, "ups": 500}},
+                    {"data": {"title": "Viral Red Carpet Look", "stickied": False, "over_18": False, "ups": 1200, "permalink": "/r/pop/1"}},
+                ]
+            }
+        }
+        topics = parse_reddit_listing(payload, subreddit="popculturechat", category="Trends")
+        self.assertEqual(len(topics), 1)
+        self.assertEqual(topics[0].title, "Viral Red Carpet Look")
+
+    def test_sanitize_html_removes_ai_artifacts_and_scripts(self) -> None:
+        dirty = (
+            "```html\n<h1>Headline</h1>"
+            "<p>See trend Top Down Trading+1I Am More Scarsdale+1 on "
+            '<a href="https://example.com/?utm_source=chatgpt.com">link</a>.</p>'
+            "<script>alert(1)</script>\n```"
+        )
+        cleaned = sanitize_html_body(dirty)
+        self.assertNotIn("```", cleaned)
+        self.assertNotIn("<script", cleaned)
+        self.assertNotIn("<h1>", cleaned)
+        self.assertIn("<h2>Headline</h2>", cleaned)
+        self.assertNotIn("?utm_source=chatgpt.com", cleaned)
+        self.assertNotIn("+1", cleaned)
+
+    def test_generate_cover_png_creates_1200x630_image(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_png = Path(tmp) / "cover.png"
+            generate_cover_png("Inside 2026's Biggest Viral Sound", "Trends", out_png)
+            self.assertTrue(out_png.exists())
+            with Image.open(out_png) as img:
+                self.assertEqual(img.size, (1200, 630))
+
+    def test_dry_run_pipeline_end_to_end(self) -> None:
+        sample_topics = [
+            TrendTopic(
+                title="Indie Film Sweeps Streaming Charts",
+                category="Movies",
+                source="r/movies",
+                summary="Audiences are praising the surprise streaming breakout.",
+                reference_url="https://example.com/movie",
+                score=90.0,
+            )
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg = Config(
+                publish_mode="dry_run",
+                posts_per_day=1,
+                repo_root=tmp_path,
+                github_raw_base="https://raw.githubusercontent.com/demo/theviralpage/main",
+            )
+            with patch("automation.run_daily.discover_topics", return_value=sample_topics):
+                count = run_daily(cfg)
+
+            self.assertEqual(count, 1)
+            self.assertTrue((tmp_path / "assets" / "default-og.png").exists())
+            self.assertTrue((tmp_path / "assets" / "covers" / "indie-film-sweeps-streaming-charts.png").exists())
+            preview_file = tmp_path / "data" / "previews" / "indie-film-sweeps-streaming-charts.html"
+            self.assertTrue(preview_file.exists())
+            html_text = preview_file.read_text(encoding="utf-8")
+            self.assertIn("Indie Film Sweeps Streaming Charts", html_text)
+            self.assertIn("Why It's Going Viral", html_text)
+
+
+if __name__ == "__main__":
+    unittest.main()
