@@ -1,0 +1,1459 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:version='2' class='v2' expr:dir='data:blog.languageDirection' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+  <meta charset='utf-8'/>
+  <meta content='width=device-width, initial-scale=1' name='viewport'/>
+  <b:include data='blog' name='all-head-content'/>
+
+  <!-- Clean Page Title -->
+  <b:if cond='data:blog.pageType == &quot;index&quot;'>
+    <title><data:blog.title/> — Trending Stories, Culture &amp; Entertainment</title>
+  <b:else/>
+    <title><data:blog.pageName/> | <data:blog.title/></title>
+  </b:if>
+
+  <!-- Fallback Social Preview Image (only when post has no image) -->
+  <b:if cond='not data:blog.postImageUrl'>
+    <meta content='https://raw.githubusercontent.com/tvp2025/theviralpage/main/assets/default-og.png' property='og:image'/>
+    <meta content='https://raw.githubusercontent.com/tvp2025/theviralpage/main/assets/default-og.png' name='twitter:image'/>
+  </b:if>
+  <meta content='summary_large_image' name='twitter:card'/>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link href='https://fonts.googleapis.com' rel='preconnect'/>
+  <link crossorigin='anonymous' href='https://fonts.gstatic.com' rel='preconnect'/>
+  <link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap' rel='stylesheet'/>
+
+  <!-- GOOGLE ADSENSE SCRIPT: Replace ca-pub-XXXXXXXXXXXXXXXX with your AdSense Publisher ID -->
+  <!--
+  <script async='async' crossorigin='anonymous' src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX'></script>
+  -->
+
+  <!-- JSON-LD Structured Data for SEO -->
+  <b:if cond='data:blog.pageType == &quot;item&quot;'>
+    <script type='application/ld+json'>
+    {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      "headline": "<data:blog.pageName/>",
+      "url": "<data:blog.canonicalUrl/>",
+      "publisher": {
+        "@type": "Organization",
+        "name": "The Viral Page"
+      }
+    }
+    </script>
+  <b:else/>
+    <script type='application/ld+json'>
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "The Viral Page",
+      "url": "<data:blog.homepageUrl/>",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "<data:blog.homepageUrl/>search?q={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
+    }
+    </script>
+  </b:if>
+
+  <b:skin><![CDATA[
+/*
+-----------------------------------------------
+The Viral Page — Modern Viral Magazine Theme
+Version: 2.0 (Responsive & AdSense Ready)
+-----------------------------------------------
+<Variable name="keycolor" description="Main Theme Accent" type="color" default="#ef4444" value="#ef4444"/>
+<Variable name="body.background" description="Page Background" type="color" default="#f8fafc" value="#f8fafc"/>
+<Variable name="body.text.color" description="Body Text Color" type="color" default="#1e293b" value="#1e293b"/>
+<Variable name="link.color" description="Link Color" type="color" default="#2563eb" value="#2563eb"/>
+*/
+
+:root {
+  --bg-page: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --text-main: #0f172a;
+  --text-body: #334155;
+  --text-muted: #64748b;
+  --accent: #ef4444;
+  --accent-hover: #dc2626;
+  --accent-soft: #fef2f2;
+  --link: #2563eb;
+  --border: #e2e8f0;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-page);
+  color: var(--text-body);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.65;
+  overflow-x: hidden;
+}
+
+a {
+  color: var(--link);
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+
+a:hover {
+  color: var(--accent);
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* ---------- Top Announcement / Trending Strip ---------- */
+.top-strip {
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 13px;
+  padding: 7px 0;
+}
+
+.top-strip-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.top-strip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  display: inline-block;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3);
+}
+
+.top-strip-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.top-strip-links a {
+  color: #cbd5e1;
+  font-size: 12.5px;
+}
+
+.top-strip-links a:hover {
+  color: #ffffff;
+}
+
+/* ---------- Sticky Header & Nav ---------- */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 70px;
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-main);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.brand-link:hover {
+  color: var(--text-main);
+}
+
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.28);
+}
+
+.brand-text-wrap {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.brand-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text-main);
+}
+
+.brand-tagline {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.main-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.main-nav a {
+  color: var(--text-body);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.main-nav a:hover {
+  background: var(--bg-subtle);
+  color: var(--accent);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-search-form {
+  display: flex;
+  align-items: center;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 6px 4px 14px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.header-search-form:focus-within {
+  background: #ffffff;
+  border-color: var(--link);
+}
+
+.header-search-form input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--text-main);
+  width: 150px;
+}
+
+.header-search-form button {
+  border: none;
+  background: var(--text-main);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.header-search-form button:hover {
+  background: var(--accent);
+}
+
+.mobile-menu-btn {
+  display: none;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text-main);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Hide empty AdSense widget cards until ad code is added in Blogger Layout */
+#HTML91:not(:has(.ad-slot-box)),
+#HTML92:not(:has(.ad-slot-box)) {
+  display: none !important;
+}
+
+/* Hide legacy preserved Blogger widgets when restoring over older themes */
+#Navbar1, .Navbar, #Attribution1, .Attribution, #Header1, #PageList1, #BlogSearch1, #Translate1, .sidebar .Feed, .main .Feed {
+  display: none !important;
+}
+
+/* ---------- Ad Slots (AdSense Optimized) ---------- */
+.ad-banner-wrap {
+  margin: 20px auto 0;
+  max-width: 1200px;
+  padding: 0 20px;
+}
+
+.ad-slot-box {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  text-align: center;
+  min-height: 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ad-slot-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+/* ---------- Main Two-Column Shell ---------- */
+.page-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 32px;
+  padding-top: 28px;
+  padding-bottom: 56px;
+  align-items: start;
+}
+
+/* ---------- Homepage / Archive Card Grid ---------- */
+.section-heading-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--border);
+}
+
+.section-heading-bar h1,
+.section-heading-bar h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-heading-accent {
+  width: 6px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--accent);
+  display: inline-block;
+}
+
+.posts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.post-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.post-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+/* Feature first post on index page */
+.posts-grid .post-card:first-child {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+}
+
+.post-card-media {
+  position: relative;
+  display: block;
+  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+.posts-grid .post-card:first-child .post-card-media {
+  aspect-ratio: auto;
+  min-height: 280px;
+  height: 100%;
+}
+
+.post-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.post-card:hover .post-card-media img {
+  transform: scale(1.03);
+}
+
+.post-card-fallback-thumb {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.85);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 20px;
+  padding: 20px;
+  text-align: center;
+  background: linear-gradient(135deg, #0f172a 0%, #ef4444 100%);
+}
+
+.post-card-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.posts-grid .post-card:first-child .post-card-body {
+  padding: 28px;
+  justify-content: center;
+}
+
+.post-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.post-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.post-card-title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--text-main);
+}
+
+.posts-grid .post-card:first-child .post-card-title {
+  font-size: 25px;
+}
+
+.post-card-title a {
+  color: var(--text-main);
+}
+
+.post-card-title a:hover {
+  color: var(--accent);
+}
+
+.post-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.post-card-excerpt {
+  margin: 0 0 16px;
+  font-size: 14.5px;
+  color: var(--text-body);
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.post-card-footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--bg-subtle);
+}
+
+.read-more-link {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.read-more-link:hover {
+  color: var(--accent-hover);
+}
+
+/* ---------- Single Article & Static Pages ---------- */
+.article-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 36px;
+  box-shadow: var(--shadow-sm);
+}
+
+.article-breadcrumb {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.article-title {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.6vw, 36px);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
+}
+
+.article-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 0;
+  margin-bottom: 24px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.tvp-share-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tvp-share-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.tvp-share-btn:hover {
+  background: var(--text-main);
+  color: #ffffff;
+  border-color: var(--text-main);
+}
+
+.article-content {
+  font-size: 17px;
+  line-height: 1.75;
+  color: var(--text-body);
+}
+
+.article-content h2 {
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin: 30px 0 12px;
+  line-height: 1.3;
+}
+
+.article-content h3 {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 24px 0 10px;
+}
+
+.article-content p {
+  margin: 0 0 18px;
+}
+
+.article-content ul,
+.article-content ol {
+  margin: 0 0 20px;
+  padding-left: 24px;
+}
+
+.article-content li {
+  margin-bottom: 8px;
+}
+
+.article-content img {
+  border-radius: var(--radius-md);
+  margin: 22px auto;
+  box-shadow: var(--shadow-sm);
+}
+
+.article-content blockquote {
+  margin: 24px 0;
+  padding: 16px 20px;
+  border-left: 4px solid var(--accent);
+  background: var(--bg-subtle);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-style: italic;
+}
+
+/* Responsive video embeds */
+.article-content iframe[src*="youtube"],
+.article-content iframe[src*="youtu.be"],
+.article-content iframe[src*="vimeo"] {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border: 0;
+  border-radius: var(--radius-md);
+  margin: 20px 0;
+}
+
+.article-disclosure {
+  margin-top: 28px;
+  padding: 14px 18px;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ---------- Comments Section ---------- */
+.comments-wrap {
+  margin-top: 32px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 28px 32px;
+}
+
+.comments-wrap h4,
+#comments h4 {
+  margin: 0 0 16px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--text-main);
+}
+
+/* ---------- Pagination ---------- */
+.blog-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.pager-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+  box-shadow: var(--shadow-sm);
+}
+
+.pager-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ---------- Sidebar ---------- */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.sidebar .widget {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.sidebar .widget > h2,
+.sidebar .widget-title {
+  margin: 0 0 16px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-main);
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Label chips */
+.Label ul,
+.label-chip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.Label li a,
+.label-chip-list a {
+  display: inline-block;
+  padding: 5px 12px;
+  background: var(--bg-subtle);
+  color: var(--text-body);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.Label li a:hover,
+.label-chip-list a:hover {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+/* Popular Posts styling */
+.PopularPosts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.PopularPosts li {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--bg-subtle);
+}
+
+.PopularPosts li:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.PopularPosts .item-content {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.PopularPosts .item-thumbnail img {
+  width: 68px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.PopularPosts .item-title {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.PopularPosts .item-title a {
+  color: var(--text-main);
+}
+
+.PopularPosts .item-title a:hover {
+  color: var(--accent);
+}
+
+.PopularPosts .item-snippet {
+  display: none;
+}
+
+/* Archive & Lists */
+.BlogArchive ul,
+.Feed ul {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+}
+
+.Feed li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bg-subtle);
+  font-size: 14px;
+}
+
+.Feed li:last-child {
+  border-bottom: none;
+}
+
+.status-msg-wrap {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+
+/* ---------- Footer ---------- */
+.site-footer {
+  background: #0f172a;
+  color: #cbd5e1;
+  padding: 48px 0 28px;
+  margin-top: 24px;
+}
+
+.footer-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 32px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.footer-brand-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0 0 10px;
+}
+
+.footer-desc {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #94a3b8;
+  margin: 0;
+  max-width: 360px;
+}
+
+.footer-col h3 {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  margin: 0 0 14px;
+}
+
+.footer-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.footer-links a {
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+.footer-links a:hover {
+  color: #ffffff;
+}
+
+.footer-bottom {
+  padding-top: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13px;
+  color: #64748b;
+}
+
+/* ---------- Responsive Breakpoints ---------- */
+@media (max-width: 980px) {
+  .page-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .header-search-form {
+    display: none;
+  }
+  .footer-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .brand-title {
+    font-size: 17px;
+  }
+  .brand-tagline {
+    display: none;
+  }
+  .main-nav {
+    display: none;
+    position: absolute;
+    top: 70px;
+    left: 0;
+    right: 0;
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    flex-direction: column;
+    align-items: stretch;
+    box-shadow: var(--shadow-md);
+  }
+  .main-nav.open {
+    display: flex;
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .posts-grid {
+    grid-template-columns: 1fr;
+  }
+  .posts-grid .post-card:first-child {
+    grid-template-columns: 1fr;
+  }
+  .article-card {
+    padding: 22px 18px;
+  }
+  .comments-wrap {
+    padding: 20px 18px;
+  }
+  .footer-grid {
+    grid-template-columns: 1fr;
+  }
+}
+  ]]></b:skin>
+</head>
+
+<body>
+  <!-- Top Trending Strip -->
+  <div class='top-strip'>
+    <div class='container top-strip-inner'>
+      <div class='top-strip-badge'>
+        <span class='pulse-dot'/>
+        <span>Daily Viral Briefings: Pop Culture, Tech &amp; Entertainment</span>
+      </div>
+      <div class='top-strip-links'>
+        <a href='/p/about.html'>About</a>
+        <a href='/p/contact.html'>Contact</a>
+        <a href='/p/privacy-policy.html'>Privacy Policy</a>
+        <a href='/p/disclaimer.html'>Disclosure</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Header -->
+  <header class='site-header'>
+    <div class='container header-inner'>
+      <a class='brand-link' expr:href='data:blog.homepageUrl'>
+        <span class='brand-mark'>
+          <svg fill='none' height='22' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.4' viewBox='0 0 24 24' width='22'>
+            <path d='M13 2L3 14h9l-1 8 10-12h-9l1-8z'/>
+          </svg>
+        </span>
+        <span class='brand-text-wrap'>
+          <span class='brand-title'>THE VIRAL PAGE</span>
+          <span class='brand-tagline'>Trending Stories, Culture &amp; Entertainment</span>
+        </span>
+      </a>
+
+      <nav class='main-nav' id='mainNav'>
+        <a expr:href='data:blog.homepageUrl'>Home</a>
+        <a href='/search/label/Trends'>Trends</a>
+        <a href='/search/label/Movies'>Movies</a>
+        <a href='/search/label/Technology'>Tech</a>
+        <a href='/search/label/Reddit'>Reddit</a>
+        <a href='/p/about.html'>About</a>
+      </nav>
+
+      <div class='header-actions'>
+        <form action='/search' class='header-search-form' method='get'>
+          <input aria-label='Search stories' name='q' placeholder='Search trends...' type='search'/>
+          <button type='submit'>Go</button>
+        </form>
+        <button aria-expanded='false' aria-label='Toggle menu' class='mobile-menu-btn' onclick='var n=document.getElementById(&quot;mainNav&quot;); n.classList.toggle(&quot;open&quot;); this.setAttribute(&quot;aria-expanded&quot;, n.classList.contains(&quot;open&quot;));' type='button'>
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Top Leaderboard Ad Slot (renders once ad code is added in Blogger Layout) -->
+  <div class='ad-banner-wrap'>
+    <b:section class='ad-top-section' id='ad-top' maxwidgets='1' showaddelement='yes'>
+      <b:widget id='HTML91' locked='false' title='Top Leaderboard Ad' type='HTML' version='1'>
+        <b:includable id='main'>
+          <b:if cond='data:content != &quot;&quot;'>
+            <div class='ad-slot-box'>
+              <span class='ad-slot-label'>Advertisement</span>
+              <data:content/>
+            </div>
+          </b:if>
+        </b:includable>
+      </b:widget>
+    </b:section>
+  </div>
+
+  <!-- Main Content + Sidebar -->
+  <div class='container page-shell'>
+    <main class='main-column'>
+      <b:section class='main' id='main' showaddelement='yes'>
+        <b:widget id='Blog1' locked='true' title='Blog Posts' type='Blog' version='1'>
+          <b:includable id='main' var='top'>
+            <b:include data='top' name='status-message'/>
+
+            <b:if cond='data:blog.pageType == &quot;index&quot; or data:blog.pageType == &quot;archive&quot;'>
+              <div class='section-heading-bar'>
+                <h1>
+                  <span class='section-heading-accent'/>
+                  <b:if cond='data:blog.searchLabel'>
+                    Trending in <data:blog.searchLabel/>
+                  <b:elseif cond='data:blog.searchQuery'/>
+                    Search: &quot;<data:blog.searchQuery/>&quot;
+                  <b:else/>
+                    Latest Viral Stories
+                  </b:if>
+                </h1>
+              </div>
+
+              <div class='posts-grid'>
+                <b:loop values='data:posts' var='post'>
+                  <b:include data='post' name='postCard'/>
+                </b:loop>
+              </div>
+            <b:else/>
+              <b:loop values='data:posts' var='post'>
+                <b:include data='post' name='postFull'/>
+              </b:loop>
+            </b:if>
+
+            <b:include name='nextprev'/>
+          </b:includable>
+
+          <!-- Card View (Homepage / Labels / Search / Archive) -->
+          <b:includable id='postCard' var='post'>
+            <article class='post-card'>
+              <a class='post-card-media' expr:href='data:post.url'>
+                <b:if cond='data:post.firstImageUrl'>
+                  <img expr:alt='data:post.title' expr:src='data:post.firstImageUrl' loading='lazy'/>
+                <b:else/>
+                  <div class='post-card-fallback-thumb'>
+                    <span><data:post.title/></span>
+                  </div>
+                </b:if>
+              </a>
+              <div class='post-card-body'>
+                <b:if cond='data:post.labels'>
+                  <div class='post-badges'>
+                    <b:loop values='data:post.labels' var='label'>
+                      <a class='post-badge' expr:href='data:label.url'><data:label.name/></a>
+                    </b:loop>
+                  </div>
+                </b:if>
+
+                <h2 class='post-card-title'>
+                  <a expr:href='data:post.url'><data:post.title/></a>
+                </h2>
+
+                <div class='post-meta-row'>
+                  <b:if cond='data:post.dateHeader'>
+                    <span><data:post.dateHeader/></span>
+                  <b:elseif cond='data:post.timestamp'/>
+                    <span><data:post.timestamp/></span>
+                  </b:if>
+                  <b:if cond='data:post.author'>
+                    <span>&#8226; By <data:post.author/></span>
+                  </b:if>
+                </div>
+
+                <p class='post-card-excerpt'>
+                  <b:if cond='data:post.snippet'>
+                    <data:post.snippet/>
+                  </b:if>
+                </p>
+
+                <div class='post-card-footer'>
+                  <a class='read-more-link' expr:href='data:post.url'>Read Full Story &#8594;</a>
+                </div>
+              </div>
+            </article>
+          </b:includable>
+
+          <!-- Single Post & Static Page View -->
+          <b:includable id='postFull' var='post'>
+            <article class='article-card'>
+              <div class='article-breadcrumb'>
+                <a expr:href='data:blog.homepageUrl'>Home</a>
+                <b:if cond='data:post.labels'>
+                  <span>/</span>
+                  <b:loop index='i' values='data:post.labels' var='label'>
+                    <b:if cond='data:i == 0'>
+                      <a expr:href='data:label.url'><data:label.name/></a>
+                    </b:if>
+                  </b:loop>
+                </b:if>
+              </div>
+
+              <b:if cond='data:post.labels'>
+                <div class='post-badges'>
+                  <b:loop values='data:post.labels' var='label'>
+                    <a class='post-badge' expr:href='data:label.url'><data:label.name/></a>
+                  </b:loop>
+                </div>
+              </b:if>
+
+              <h1 class='article-title'><data:post.title/></h1>
+
+              <b:if cond='data:blog.pageType == &quot;item&quot;'>
+                <div class='article-meta-bar'>
+                  <div>
+                    <strong>By <b:if cond='data:post.author'><data:post.author/><b:else/>Editorial Team</b:if></strong>
+                    <b:if cond='data:post.timestamp'>
+                      <span> &#8226; Published <data:post.timestamp/></span>
+                    </b:if>
+                  </div>
+                  <div class='tvp-share-bar'>
+                    <a class='tvp-share-btn' expr:href='&quot;https://twitter.com/intent/tweet?url=&quot; + data:post.url + &quot;&amp;text=&quot; + data:post.title' rel='noopener noreferrer' target='_blank'>Share on X</a>
+                    <a class='tvp-share-btn' expr:href='&quot;https://www.facebook.com/sharer/sharer.php?u=&quot; + data:post.url' rel='noopener noreferrer' target='_blank'>Facebook</a>
+                    <button class='tvp-share-btn' onclick='navigator.clipboard.writeText(window.location.href); this.textContent=&quot;Copied!&quot;;' type='button'>Copy Link</button>
+                  </div>
+                </div>
+              </b:if>
+
+              <div class='article-content'>
+                <data:post.body/>
+              </div>
+
+              <b:if cond='data:blog.pageType == &quot;item&quot;'>
+                <div class='article-disclosure'>
+                  <strong>Editorial Note:</strong> The Viral Page covers emerging internet trends, pop culture, and digital stories. Some outbound links may be affiliate links that help support our reporting at no extra cost to you. See our <a href='/p/disclaimer.html'>Disclosure</a>.
+                </div>
+              </b:if>
+            </article>
+
+            <!-- Below Post Ad Slot (uncomment once AdSense unit is ready) -->
+            <!--
+            <b:if cond='data:blog.pageType == &quot;item&quot;'>
+              <div class='ad-slot-box' style='margin-top: 24px;'>
+                <span class='ad-slot-label'>Advertisement</span>
+                PASTE_ADSENSE_IN_ARTICLE_UNIT_HERE
+              </div>
+            </b:if>
+            -->
+
+            <!-- Blogger Native Comments -->
+            <b:if cond='data:blog.pageType == &quot;item&quot;'>
+              <b:if cond='data:post.allowComments'>
+                <div class='comments-wrap' id='comments'>
+                  <h4>Join the Discussion (<data:post.numComments/>)</h4>
+                  <b:include data='post' name='commentPicker'/>
+                </div>
+              </b:if>
+            </b:if>
+          </b:includable>
+
+          <b:includable id='commentPicker' var='post'>
+            <b:if cond='data:post.commentSource == 1'>
+              <b:include data='post' name='iframe_comments'/>
+            <b:elseif cond='data:post.showThreadedComments'/>
+              <b:include data='post' name='threaded_comments'/>
+            <b:else/>
+              <b:include data='post' name='comments'/>
+            </b:if>
+          </b:includable>
+
+          <b:includable id='iframe_comments' var='post'>
+            <script expr:src='data:post.commentIframeSrc' type='text/javascript'></script>
+            <div class='cmt_iframe_holder' expr:data-href='data:post.url.canonical' expr:data-viewtype='data:post.viewType'/>
+          </b:includable>
+
+          <b:includable id='threaded_comments' var='post'>
+            <div class='comments' id='comments-list'>
+              <b:include data='post' name='commentForm'/>
+            </div>
+          </b:includable>
+
+          <b:includable id='comments' var='post'>
+            <div class='comments-block'>
+              <b:loop values='data:post.comments' var='comment'>
+                <div style='padding: 12px 0; border-bottom: 1px solid #e2e8f0;'>
+                  <strong><data:comment.author/></strong>
+                  <span style='font-size:12px; color:#64748b;'> &#8226; <data:comment.timestamp/></span>
+                  <p style='margin: 6px 0 0;'><data:comment.body/></p>
+                </div>
+              </b:loop>
+              <b:include data='post' name='commentForm'/>
+            </div>
+          </b:includable>
+
+          <b:includable id='commentForm' var='post'>
+            <div class='comment-form' style='margin-top: 16px;'>
+              <b:if cond='data:post.embedCommentForm'>
+                <iframe allowtransparency='true' class='blogger-iframe-colorize blogger-comment-from-post' expr:height='data:post.commentFormIframeHeight' expr:src='data:post.commentFormIframeSrc' frameborder='0' id='comment-editor' name='comment-editor' width='100%'/>
+              <b:else/>
+                <a class='pager-btn' expr:href='data:post.addCommentUrl'>Post a Comment</a>
+              </b:if>
+            </div>
+          </b:includable>
+
+          <b:includable id='nextprev'>
+            <div class='blog-pager' id='blog-pager'>
+              <b:if cond='data:newerPageUrl'>
+                <a class='pager-btn' expr:href='data:newerPageUrl'>&#8592; Newer Stories</a>
+              <b:else/>
+                <span/>
+              </b:if>
+              <b:if cond='data:olderPageUrl'>
+                <a class='pager-btn' expr:href='data:olderPageUrl'>Older Stories &#8594;</a>
+              </b:if>
+            </div>
+          </b:includable>
+
+          <b:includable id='status-message'>
+            <b:if cond='data:navMessage'>
+              <div class='status-msg-wrap'>
+                <data:navMessage/>
+              </div>
+            </b:if>
+          </b:includable>
+
+          <b:includable id='backlinks' var='post'/>
+          <b:includable id='feedLinks'/>
+          <b:includable id='post' var='post'/>
+          <b:includable id='postQuickEdit' var='post'/>
+          <b:includable id='shareButtons' var='post'/>
+          <b:includable id='mobile-main' var='top'/>
+          <b:includable id='mobile-index-post' var='post'/>
+          <b:includable id='mobile-nextprev'/>
+          <b:includable id='comment-form' var='post'/>
+          <b:includable id='commentDeleteIcon' var='comment'/>
+        </b:widget>
+      </b:section>
+    </main>
+
+    <!-- Right Sidebar -->
+    <aside class='sidebar'>
+      <b:section class='sidebar-section' id='sidebar' showaddelement='yes'>
+        <!-- Sidebar Ad Slot -->
+        <b:widget id='HTML92' locked='false' title='Sponsored / AdSense Sidebar' type='HTML' version='1'>
+          <b:includable id='main'>
+            <b:if cond='data:content != &quot;&quot;'>
+              <div class='ad-slot-box' style='min-height: 250px;'>
+                <span class='ad-slot-label'>Advertisement</span>
+                <data:content/>
+              </div>
+            </b:if>
+          </b:includable>
+        </b:widget>
+
+        <!-- Categories / Labels -->
+        <b:widget id='Label1' locked='false' title='Explore Topics' type='Label' version='1'>
+          <b:includable id='main'>
+            <h2 class='widget-title'><data:title/></h2>
+            <ul class='label-chip-list'>
+              <b:loop values='data:labels' var='label'>
+                <li>
+                  <a expr:href='data:label.url'><data:label.name/> (<data:label.count/>)</a>
+                </li>
+              </b:loop>
+            </ul>
+          </b:includable>
+        </b:widget>
+
+        <!-- Popular Posts -->
+        <b:widget id='PopularPosts1' locked='false' title='Trending Now' type='PopularPosts' version='1'>
+          <b:includable id='main'>
+            <h2 class='widget-title'><data:title/></h2>
+            <div class='PopularPosts'>
+              <ul>
+                <b:loop values='data:posts' var='post'>
+                  <li>
+                    <div class='item-content'>
+                      <b:if cond='data:post.thumbnail'>
+                        <div class='item-thumbnail'>
+                          <a expr:href='data:post.href'>
+                            <img expr:alt='data:post.title' expr:src='data:post.thumbnail' loading='lazy'/>
+                          </a>
+                        </div>
+                      </b:if>
+                      <div class='item-title'>
+                        <a expr:href='data:post.href'><data:post.title/></a>
+                      </div>
+                    </div>
+                  </li>
+                </b:loop>
+              </ul>
+            </div>
+          </b:includable>
+        </b:widget>
+
+        <!-- Blog Archive -->
+        <b:widget id='BlogArchive1' locked='false' title='Archive' type='BlogArchive' version='1'>
+          <b:includable id='main'>
+            <h2 class='widget-title'><data:title/></h2>
+            <div class='BlogArchive'>
+              <ul>
+                <b:loop values='data:data' var='i'>
+                  <li style='padding: 4px 0;'>
+                    <a expr:href='data:i.url'><data:i.name/></a> (<data:i.post-count/>)
+                  </li>
+                </b:loop>
+              </ul>
+            </div>
+          </b:includable>
+        </b:widget>
+      </b:section>
+    </aside>
+  </div>
+
+  <!-- Footer -->
+  <footer class='site-footer'>
+    <div class='container'>
+      <div class='footer-grid'>
+        <div>
+          <p class='footer-brand-title'>THE VIRAL PAGE</p>
+          <p class='footer-desc'>
+            Your daily digest of internet culture, viral trends, entertainment breakdowns, and digital stories that everyone is talking about.
+          </p>
+        </div>
+
+        <div class='footer-col'>
+          <h3>Categories</h3>
+          <ul class='footer-links'>
+            <li><a href='/search/label/Trends'>Viral Trends</a></li>
+            <li><a href='/search/label/Movies'>Movies &amp; TV</a></li>
+            <li><a href='/search/label/Technology'>Technology</a></li>
+            <li><a href='/search/label/Reddit'>Reddit Stories</a></li>
+          </ul>
+        </div>
+
+        <div class='footer-col'>
+          <h3>Company &amp; Policies</h3>
+          <ul class='footer-links'>
+            <li><a href='/p/about.html'>About Us</a></li>
+            <li><a href='/p/contact.html'>Contact</a></li>
+            <li><a href='/p/privacy-policy.html'>Privacy Policy</a></li>
+            <li><a href='/p/disclaimer.html'>Affiliate &amp; Editorial Disclosure</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class='footer-bottom'>
+        <span>&#169; 2026 The Viral Page. All rights reserved.</span>
+        <a href='/feeds/posts/default' style='color:#94a3b8;'>RSS / Atom Feed</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- TikTok Embed Loader (fixes unrendered TikTok blockquotes) -->
+  <b:if cond='data:blog.pageType == &quot;item&quot;'>
+    <script async='async' src='https://www.tiktok.com/embed.js'></script>
+  </b:if>
+</body>
+</html>
