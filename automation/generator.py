@@ -98,7 +98,7 @@ def _discover_gemini_model(api_key: str, timeout: int = 15) -> str:
     raise ValueError("No active Gemini generateContent model found for this API key.")
 
 
-def _call_gemini(prompt: str, config: Config, timeout: int = 45) -> str:
+def _call_gemini(prompt: str, config: Config, timeout: int = 120) -> str:
     headers = {
         "Content-Type": "application/json",
         "X-goog-api-key": config.gemini_api_key,
@@ -118,21 +118,28 @@ def _call_gemini(prompt: str, config: Config, timeout: int = 45) -> str:
             models_to_try.append(fallback)
 
     last_resp: Optional[requests.Response] = None
+    last_exc: Optional[Exception] = None
     for model_name in models_to_try:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-        resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+            last_exc = exc
+            continue
         if resp.status_code == 404:
             last_resp = resp
             continue
         resp.raise_for_status()
         return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
 
-    # Dynamic discovery if all known defaults returned 404
-    discovered = _discover_gemini_model(config.gemini_api_key, timeout=timeout)
+    # Dynamic discovery if all known defaults returned 404 or timed out
+    discovered = _discover_gemini_model(config.gemini_api_key, timeout=20)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{discovered}:generateContent"
     resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
     if resp.status_code == 404 and last_resp is not None:
         last_resp.raise_for_status()
+    if resp.status_code == 404 and last_exc is not None:
+        raise last_exc
     resp.raise_for_status()
     return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
 
