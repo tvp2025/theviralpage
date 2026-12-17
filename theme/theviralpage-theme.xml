@@ -4,6 +4,7 @@
 <head>
   <meta charset='utf-8'/>
   <meta content='width=device-width, initial-scale=1' name='viewport'/>
+  <meta content='max-image-preview:large' name='robots'/>
   <b:include data='blog' name='all-head-content'/>
 
   <!-- Clean Page Title -->
@@ -28,6 +29,17 @@
   <!-- GOOGLE ADSENSE SCRIPT: Replace ca-pub-XXXXXXXXXXXXXXXX with your AdSense Publisher ID -->
   <!--
   <script async='async' crossorigin='anonymous' src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX'></script>
+  -->
+
+  <!-- GOOGLE ANALYTICS 4 (GA4): Replace G-XXXXXXXXXX with your Measurement ID -->
+  <!--
+  <script async='async' src='https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX'></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-XXXXXXXXXX');
+  </script>
   -->
 
   <!-- JSON-LD Structured Data for SEO -->
@@ -715,6 +727,84 @@ img {
   color: var(--text-muted);
 }
 
+/* ---------- Related Stories Strip (Session Multiplier) ---------- */
+.tvp-related-wrap {
+  margin-top: 28px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 28px;
+  box-shadow: var(--shadow-sm);
+}
+
+.tvp-related-heading {
+  margin: 0 0 18px;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tvp-related-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tvp-related-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-page);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.tvp-related-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.tvp-related-thumb {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+}
+
+.tvp-related-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tvp-related-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tvp-related-cat {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.tvp-related-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-main);
+}
+
 /* ---------- Comments Section ---------- */
 .comments-wrap {
   margin-top: 32px;
@@ -1027,6 +1117,9 @@ img {
   .footer-grid {
     grid-template-columns: 1fr;
   }
+  .tvp-related-grid {
+    grid-template-columns: 1fr;
+  }
 }
   ]]></b:skin>
 </head>
@@ -1236,6 +1329,17 @@ img {
                 </div>
               </b:if>
             </article>
+
+            <!-- Related Stories Strip (boosts pages per session) -->
+            <b:if cond='data:blog.pageType == &quot;item&quot;'>
+              <section aria-label='Up Next' class='tvp-related-wrap' expr:data-current-url='data:post.url' id='tvpRelatedWrap' style='display:none;'>
+                <h2 class='tvp-related-heading'>
+                  <span class='section-heading-accent'/>
+                  <span>Up Next on The Viral Page</span>
+                </h2>
+                <div class='tvp-related-grid' id='tvpRelatedGrid'/>
+              </section>
+            </b:if>
 
             <!-- Below Post Ad Slot (uncomment once AdSense unit is ready) -->
             <!--
@@ -1451,9 +1555,75 @@ img {
     </div>
   </footer>
 
-  <!-- TikTok Embed Loader (fixes unrendered TikTok blockquotes) -->
+  <!-- TikTok Embed Loader & Related Stories Loader on Single Posts -->
   <b:if cond='data:blog.pageType == &quot;item&quot;'>
     <script async='async' src='https://www.tiktok.com/embed.js'></script>
+    <script type='text/javascript'>
+    //<![CDATA[
+    (function() {
+      var wrap = document.getElementById('tvpRelatedWrap');
+      var grid = document.getElementById('tvpRelatedGrid');
+      if (!wrap || !grid) return;
+      var currentUrl = (wrap.getAttribute('data-current-url') || window.location.href).replace(/^https?:/, '');
+
+      function extractThumb(entry) {
+        if (entry.media$thumbnail && entry.media$thumbnail.url) {
+          return entry.media$thumbnail.url.replace(/\/s\d+(-c)?\//, '/w640-h360-c/');
+        }
+        var html = (entry.content && entry.content.$t) || '';
+        var m = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+        return m ? m[1] : '';
+      }
+
+      fetch('/feeds/posts/default?alt=json&max-results=12')
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+          if (!data || !data.feed || !data.feed.entry) return;
+          var cards = [];
+          for (var i = 0; i < data.feed.entry.length && cards.length < 3; i++) {
+            var e = data.feed.entry[i];
+            var linkObj = (e.link || []).find(function(l) { return l.rel === 'alternate'; });
+            if (!linkObj || !linkObj.href) continue;
+            if (linkObj.href.replace(/^https?:/, '') === currentUrl) continue;
+            var title = (e.title && e.title.$t) || 'Trending Story';
+            var cat = (e.category && e.category[0] && e.category[0].term) || 'Trending';
+            var thumb = extractThumb(e);
+            cards.push({ title: title, url: linkObj.href, cat: cat, thumb: thumb });
+          }
+          if (!cards.length) return;
+          cards.forEach(function(c) {
+            var a = document.createElement('a');
+            a.className = 'tvp-related-card';
+            a.href = c.url;
+            var media = document.createElement('div');
+            media.className = 'tvp-related-thumb';
+            if (c.thumb) {
+              var img = document.createElement('img');
+              img.src = c.thumb;
+              img.alt = c.title;
+              img.loading = 'lazy';
+              media.appendChild(img);
+            }
+            var body = document.createElement('div');
+            body.className = 'tvp-related-body';
+            var catSpan = document.createElement('span');
+            catSpan.className = 'tvp-related-cat';
+            catSpan.textContent = c.cat;
+            var h3 = document.createElement('h3');
+            h3.className = 'tvp-related-title';
+            h3.textContent = c.title;
+            body.appendChild(catSpan);
+            body.appendChild(h3);
+            a.appendChild(media);
+            a.appendChild(body);
+            grid.appendChild(a);
+          });
+          wrap.style.display = 'block';
+        })
+        .catch(function() {});
+    })();
+    //]]>
+    </script>
   </b:if>
 </body>
 </html>
