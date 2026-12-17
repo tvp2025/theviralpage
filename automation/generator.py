@@ -72,11 +72,37 @@ def _extract_json_object(raw_text: str) -> dict:
     return json.loads(cleaned[start : end + 1])
 
 
-def _call_gemini(prompt: str, config: Config, timeout: int = 45) -> str:
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{config.gemini_model}:generateContent?key={config.gemini_api_key}"
+def _discover_gemini_model(api_key: str, timeout: int = 15) -> str:
+    """Query Gemini ListModels to find an active flash model supporting generateContent."""
+    resp = requests.get(
+        "https://generativelanguage.googleapis.com/v1beta/models",
+        headers={"X-goog-api-key": api_key},
+        timeout=timeout,
     )
+    resp.raise_for_status()
+    candidates: list[str] = []
+    for item in resp.json().get("models", []):
+        name = str(item.get("name", "")).removeprefix("models/")
+        methods = item.get("supportedGenerationMethods", [])
+        if "generateContent" not in methods or "gemini" not in name.lower():
+            continue
+        if any(skip in name.lower() for skip in ("tts", "image", "audio", "embedding", "robotics", "computer")):
+            continue
+        candidates.append(name)
+
+    flash_models = sorted([m for m in candidates if "flash" in m.lower()], reverse=True)
+    if flash_models:
+        return flash_models[0]
+    if candidates:
+        return sorted(candidates, reverse=True)[0]
+    raise ValueError("No active Gemini generateContent model found for this API key.")
+
+
+def _call_gemini(prompt: str, config: Config, timeout: int = 45) -> str:
+    headers = {
+        "Content-Type": "application/json",
+        "X-goog-api-key": config.gemini_api_key,
+    }
     payload = {
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"parts": [{"text": prompt}]}],
@@ -85,10 +111,30 @@ def _call_gemini(prompt: str, config: Config, timeout: int = 45) -> str:
             "responseMimeType": "application/json",
         },
     }
-    resp = requests.post(url, json=payload, timeout=timeout)
+
+    models_to_try = [config.gemini_model]
+    for fallback in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"):
+        if fallback not in models_to_try:
+            models_to_try.append(fallback)
+
+    last_resp: Optional[requests.Response] = None
+    for model_name in models_to_try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+        resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+        if resp.status_code == 404:
+            last_resp = resp
+            continue
+        resp.raise_for_status()
+        return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+
+    # Dynamic discovery if all known defaults returned 404
+    discovered = _discover_gemini_model(config.gemini_api_key, timeout=timeout)
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{discovered}:generateContent"
+    resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+    if resp.status_code == 404 and last_resp is not None:
+        last_resp.raise_for_status()
     resp.raise_for_status()
-    data = resp.json()
-    return data["candidates"][0]["content"]["parts"][0]["text"]
+    return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
 
 
 def _call_openai(prompt: str, config: Config, timeout: int = 45) -> str:
