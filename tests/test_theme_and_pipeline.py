@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import xml.etree.ElementTree as ET
 
 from PIL import Image
+import requests
 
 from automation.config import Config
 from automation.cover_image import generate_cover_png
@@ -143,6 +144,20 @@ class TestThemeAndPipeline(unittest.TestCase):
             self.assertEqual(out, '{"title":"OK"}')
             mock_get.assert_called_once()
             self.assertIn("gemini-3.8-flash:generateContent", mock_post.call_args.args[0])
+
+    def test_call_gemini_falls_back_on_read_timeout(self) -> None:
+        r_ok = MagicMock(status_code=200)
+        r_ok.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "{\"title\":\"FastFallback\"}"}]}}]
+        }
+        cfg = Config(gemini_api_key="test-key", gemini_model="gemini-3.8-flash")
+        with patch(
+            "automation.generator.requests.post",
+            side_effect=[requests.exceptions.ReadTimeout("timed out"), r_ok],
+        ) as mock_post:
+            out = _call_gemini("hello", cfg)
+            self.assertEqual(out, '{"title":"FastFallback"}')
+            self.assertIn("gemini-3.6-flash:generateContent", mock_post.call_args.args[0])
 
     def test_generate_cover_png_creates_1200x630_image(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
