@@ -15,6 +15,7 @@ from automation.generator import sanitize_html_body
 from automation.run_daily import run_daily
 from automation.trends import (
     TrendTopic,
+    extract_youtube_id,
     is_adsense_safe,
     is_duplicate_topic,
     parse_google_trends_rss,
@@ -75,6 +76,8 @@ class TestThemeAndPipeline(unittest.TestCase):
         topics = parse_reddit_listing(payload, subreddit="popculturechat", category="Trends")
         self.assertEqual(len(topics), 1)
         self.assertEqual(topics[0].title, "Viral Red Carpet Look")
+        self.assertEqual(extract_youtube_id("https://www.youtube.com/watch?v=irVNGjRFZGk"), "irVNGjRFZGk")
+        self.assertEqual(extract_youtube_id("https://youtu.be/Wb8Tq_HD4E8?si=abc"), "Wb8Tq_HD4E8")
 
     def test_sanitize_html_removes_ai_artifacts_and_scripts(self) -> None:
         dirty = (
@@ -107,6 +110,7 @@ class TestThemeAndPipeline(unittest.TestCase):
                 source="r/movies",
                 summary="Audiences are praising the surprise streaming breakout.",
                 reference_url="https://example.com/movie",
+                youtube_video_id="irVNGjRFZGk",
                 score=90.0,
             )
         ]
@@ -118,7 +122,9 @@ class TestThemeAndPipeline(unittest.TestCase):
                 repo_root=tmp_path,
                 github_raw_base="https://raw.githubusercontent.com/demo/theviralpage/main",
             )
-            with patch("automation.run_daily.discover_topics", return_value=sample_topics):
+            with patch("automation.run_daily.discover_topics", return_value=sample_topics), \
+                 patch("automation.cover_image.fetch_youtube_thumbnail", return_value=None), \
+                 patch("automation.cover_image.fetch_openverse_cover", return_value=None):
                 count = run_daily(cfg)
 
             self.assertEqual(count, 1)
@@ -129,6 +135,7 @@ class TestThemeAndPipeline(unittest.TestCase):
             html_text = preview_file.read_text(encoding="utf-8")
             self.assertIn("Indie Film Sweeps Streaming Charts", html_text)
             self.assertIn("Why It's Going Viral", html_text)
+            self.assertIn("https://www.youtube.com/embed/irVNGjRFZGk", html_text)
 
 
 if __name__ == "__main__":
