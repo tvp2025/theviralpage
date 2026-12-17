@@ -2,8 +2,8 @@ name: Daily Viral Page Publisher
 
 on:
   schedule:
-    # Runs daily at 13:00 UTC (9:00 AM US Eastern / 11:00 PM AEST)
-    - cron: "0 13 * * *"
+    # Checks every 4 hours for breaking trends (up to 6 runs/day)
+    - cron: "0 */4 * * *"
   workflow_dispatch:
     inputs:
       posts_per_day:
@@ -26,6 +26,7 @@ jobs:
       BLOG_URL: "https://www.theviralpage.com"
       POSTS_PER_DAY: ${{ github.event.inputs.posts_per_day || vars.POSTS_PER_DAY || '1' }}
       TRENDS_GEO: ${{ vars.TRENDS_GEO || 'US' }}
+      MIN_TRAFFIC_THRESHOLD: ${{ vars.MIN_TRAFFIC_THRESHOLD || '0' }}
       LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'gemini' }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
