@@ -12,6 +12,7 @@ class Config:
     blog_url: str = "https://www.theviralpage.com"
     posts_per_day: int = 1
     trends_geo: str = "US"
+    min_traffic_threshold: int = 0
     llm_provider: str = "gemini"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
@@ -59,6 +60,7 @@ class Config:
             blog_url=os.getenv("BLOG_URL", "https://www.theviralpage.com").rstrip("/"),
             posts_per_day=max(1, min(5, int(os.getenv("POSTS_PER_DAY", "1")))),
             trends_geo=os.getenv("TRENDS_GEO", "US").strip() or "US",
+            min_traffic_threshold=max(0, int(os.getenv("MIN_TRAFFIC_THRESHOLD", "0") or "0")),
             llm_provider=os.getenv("LLM_PROVIDER", "gemini").strip().lower(),
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
             gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),

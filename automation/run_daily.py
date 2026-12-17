@@ -25,6 +25,7 @@ def prepare_daily_posts(config: Config) -> list[dict]:
         history_path=config.history_file,
         geo=config.trends_geo,
         limit=config.posts_per_day,
+        min_traffic_threshold=config.min_traffic_threshold,
     )
     if not topics:
         print("No new policy-safe trending topics found today.")

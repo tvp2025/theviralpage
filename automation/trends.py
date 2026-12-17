@@ -1,6 +1,7 @@
 """Daily trend discovery, deduplication, and AdSense-policy topic filtering."""
 
 from dataclasses import dataclass
+import html
 import json
 from pathlib import Path
 import re
@@ -36,9 +37,15 @@ BLOCKED_KEYWORDS = (
 
 REDDIT_SOURCES = (
     ("popculturechat", "Trends"),
-    ("OutOfTheLoop", "Trends"),
+    ("OutOfTheLoop", "Reddit"),
     ("movies", "Movies"),
     ("technology", "Technology"),
+)
+
+NEWS_RSS_SOURCES = (
+    ("https://www.theverge.com/rss/index.xml", "The Verge", "Technology"),
+    ("https://variety.com/feed/", "Variety", "Movies"),
+    ("https://deadline.com/feed/", "Deadline", "Movies"),
 )
 
 
@@ -52,6 +59,7 @@ class TrendTopic:
     summary: str = ""
     reference_url: str = ""
     youtube_video_id: str = ""
+    traffic_volume: int = 0
     score: float = 0.0
 
     @property
@@ -68,6 +76,12 @@ def extract_youtube_id(url: str) -> str:
         url,
     )
     return match.group(1) if match else ""
+
+
+def parse_traffic_count(text: str) -> int:
+    """Parse Google Trends traffic strings like '50,000+' into an integer."""
+    digits = re.sub(r"[^0-9]", "", text or "")
+    return int(digits) if digits else 0
 
 
 def normalize_topic_key(text: str) -> str:
@@ -97,6 +111,11 @@ def is_duplicate_topic(candidate: str, existing_titles: Iterable[str]) -> bool:
     return False
 
 
+def _strip_html(raw: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", raw or "")
+    return " ".join(html.unescape(text).split())
+
+
 def fetch_google_trends(geo: str = "US", timeout: int = 15) -> list[TrendTopic]:
     """Fetch daily trending searches from Google Trends public RSS feed."""
     url = f"https://trends.google.com/trending/rss?geo={geo}"
@@ -115,31 +134,73 @@ def parse_google_trends_rss(xml_text: str) -> list[TrendTopic]:
         if not title:
             continue
         traffic = (item.findtext("ht:approx_traffic", namespaces=ns) or "").strip()
+        traffic_num = parse_traffic_count(traffic)
         news_title = (item.findtext("ht:news_item/ht:news_item_title", namespaces=ns) or "").strip()
         news_url = (item.findtext("ht:news_item/ht:news_item_url", namespaces=ns) or "").strip()
         summary = f"{news_title} ({traffic} searches)".strip() if news_title else f"Trending search ({traffic})"
+        velocity_bonus = min(50.0, traffic_num / 2000.0)
         topics.append(
             TrendTopic(
-                title=title,
+                title=news_title or title,
                 category="Trends",
                 source="Google Trends",
                 summary=summary,
                 reference_url=news_url,
-                score=100.0 - idx,
+                traffic_volume=traffic_num,
+                score=100.0 - idx + velocity_bonus,
             )
         )
     return topics
 
 
 def fetch_reddit_trends(timeout: int = 15) -> list[TrendTopic]:
-    """Fetch top daily posts from curated subreddits."""
+    """Fetch top daily posts from curated subreddits via public Atom RSS feeds."""
     topics: list[TrendTopic] = []
     for subreddit, category in REDDIT_SOURCES:
-        url = f"https://www.reddit.com/r/{subreddit}/top.json?t=day&limit=8"
-        resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
-        resp.raise_for_status()
-        payload = resp.json()
-        topics.extend(parse_reddit_listing(payload, subreddit=subreddit, category=category))
+        rss_url = f"https://www.reddit.com/r/{subreddit}/top/.rss?t=day&limit=8"
+        try:
+            resp = requests.get(rss_url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
+            if resp.ok:
+                topics.extend(parse_reddit_rss(resp.text, subreddit=subreddit, category=category))
+                continue
+        except Exception:
+            pass
+
+        json_url = f"https://www.reddit.com/r/{subreddit}/top.json?t=day&limit=8"
+        try:
+            resp = requests.get(json_url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
+            if resp.ok:
+                topics.extend(parse_reddit_listing(resp.json(), subreddit=subreddit, category=category))
+        except Exception:
+            continue
+    return topics
+
+
+def parse_reddit_rss(xml_text: str, subreddit: str, category: str) -> list[TrendTopic]:
+    """Parse Reddit Atom .rss XML into TrendTopic objects."""
+    root = ET.fromstring(xml_text)
+    ns = {"atom": "http://www.w3.org/2005/Atom"}
+    topics: list[TrendTopic] = []
+    for idx, entry in enumerate(root.findall("atom:entry", ns)):
+        title = (entry.findtext("atom:title", namespaces=ns) or "").strip()
+        if not title:
+            continue
+        link_el = entry.find("atom:link", ns)
+        ref_url = (link_el.attrib.get("href", "") if link_el is not None else "").strip()
+        raw_content = entry.findtext("atom:content", namespaces=ns) or ""
+        yt_id = extract_youtube_id(raw_content)
+        summary = _strip_html(raw_content)[:350] or f"Popular discussion on r/{subreddit}"
+        topics.append(
+            TrendTopic(
+                title=title,
+                category=category,
+                source=f"r/{subreddit}",
+                summary=summary,
+                reference_url=ref_url,
+                youtube_video_id=yt_id,
+                score=82.0 - idx,
+            )
+        )
     return topics
 
 
@@ -169,6 +230,69 @@ def parse_reddit_listing(payload: dict, subreddit: str, category: str) -> list[T
                 reference_url=ref_url,
                 youtube_video_id=yt_id,
                 score=min(95.0, ups / 100.0),
+            )
+        )
+    return topics
+
+
+def fetch_news_rss_trends(timeout: int = 15) -> list[TrendTopic]:
+    """Fetch breaking stories from curated entertainment and technology RSS feeds."""
+    topics: list[TrendTopic] = []
+    for url, source, category in NEWS_RSS_SOURCES:
+        try:
+            resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
+            if resp.ok:
+                topics.extend(parse_news_rss(resp.text, source=source, category=category))
+        except Exception:
+            continue
+    return topics
+
+
+def parse_news_rss(xml_text: str, source: str, category: str) -> list[TrendTopic]:
+    """Parse standard RSS 2.0 or Atom news XML into TrendTopic items."""
+    root = ET.fromstring(xml_text)
+    topics: list[TrendTopic] = []
+
+    items = root.findall("./channel/item")
+    if items:
+        for idx, item in enumerate(items[:8]):
+            title = (item.findtext("title") or "").strip()
+            if not title:
+                continue
+            link = (item.findtext("link") or "").strip()
+            desc = item.findtext("description") or ""
+            yt_id = extract_youtube_id(desc) or extract_youtube_id(link)
+            topics.append(
+                TrendTopic(
+                    title=title,
+                    category=category,
+                    source=source,
+                    summary=_strip_html(desc)[:350],
+                    reference_url=link,
+                    youtube_video_id=yt_id,
+                    score=86.0 - idx,
+                )
+            )
+        return topics
+
+    ns = {"atom": "http://www.w3.org/2005/Atom"}
+    for idx, entry in enumerate(root.findall("atom:entry", ns)[:8]):
+        title = (entry.findtext("atom:title", namespaces=ns) or "").strip()
+        if not title:
+            continue
+        link_el = entry.find("atom:link", ns)
+        link = (link_el.attrib.get("href", "") if link_el is not None else "").strip()
+        raw_summary = entry.findtext("atom:content", namespaces=ns) or entry.findtext("atom:summary", namespaces=ns) or ""
+        yt_id = extract_youtube_id(raw_summary) or extract_youtube_id(link)
+        topics.append(
+            TrendTopic(
+                title=title,
+                category=category,
+                source=source,
+                summary=_strip_html(raw_summary)[:350],
+                reference_url=link,
+                youtube_video_id=yt_id,
+                score=86.0 - idx,
             )
         )
     return topics
@@ -206,10 +330,11 @@ def discover_topics(
     history_path: Path,
     geo: str = "US",
     limit: int = 1,
+    min_traffic_threshold: int = 0,
 ) -> list[TrendTopic]:
     """Gather, filter, deduplicate, and rank daily trend candidates."""
     candidates: list[TrendTopic] = []
-    for fetcher in (lambda: fetch_google_trends(geo=geo), fetch_reddit_trends):
+    for fetcher in (lambda: fetch_google_trends(geo=geo), fetch_reddit_trends, fetch_news_rss_trends):
         try:
             candidates.extend(fetcher())
         except Exception:
@@ -224,6 +349,8 @@ def discover_topics(
     selected: list[TrendTopic] = []
     seen_titles = list(existing_titles)
     for topic in sorted(candidates, key=lambda t: t.score, reverse=True):
+        if min_traffic_threshold > 0 and topic.source == "Google Trends" and topic.traffic_volume < min_traffic_threshold:
+            continue
         if not is_adsense_safe(f"{topic.title} {topic.summary}"):
             continue
         if is_duplicate_topic(topic.title, seen_titles):
