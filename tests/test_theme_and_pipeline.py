@@ -4,14 +4,14 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import xml.etree.ElementTree as ET
 
 from PIL import Image
 
 from automation.config import Config
 from automation.cover_image import generate_cover_png
-from automation.generator import sanitize_html_body
+from automation.generator import _call_gemini, sanitize_html_body
 from automation.run_daily import run_daily
 from automation.trends import (
     TrendTopic,
@@ -122,6 +122,27 @@ class TestThemeAndPipeline(unittest.TestCase):
         self.assertIn("<h2>Headline</h2>", cleaned)
         self.assertNotIn("?utm_source=chatgpt.com", cleaned)
         self.assertNotIn("+1", cleaned)
+
+    def test_call_gemini_falls_back_on_404_via_list_models(self) -> None:
+        r_404 = MagicMock(status_code=404)
+        r_list = MagicMock(status_code=200)
+        r_list.json.return_value = {
+            "models": [
+                {"name": "models/gemini-3.8-flash", "supportedGenerationMethods": ["generateContent"]},
+            ]
+        }
+        r_ok = MagicMock(status_code=200)
+        r_ok.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "{\"title\":\"OK\"}"}]}}]
+        }
+
+        cfg = Config(gemini_api_key="test-key", gemini_model="gemini-old-404")
+        with patch("automation.generator.requests.post", side_effect=[r_404, r_404, r_404, r_404, r_ok]) as mock_post, \
+             patch("automation.generator.requests.get", return_value=r_list) as mock_get:
+            out = _call_gemini("hello", cfg)
+            self.assertEqual(out, '{"title":"OK"}')
+            mock_get.assert_called_once()
+            self.assertIn("gemini-3.8-flash:generateContent", mock_post.call_args.args[0])
 
     def test_generate_cover_png_creates_1200x630_image(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
