@@ -51,11 +51,23 @@ class TrendTopic:
     source: str
     summary: str = ""
     reference_url: str = ""
+    youtube_video_id: str = ""
     score: float = 0.0
 
     @property
     def normalized_key(self) -> str:
         return normalize_topic_key(self.title)
+
+
+def extract_youtube_id(url: str) -> str:
+    """Extract a YouTube 11-char video ID from youtube.com or youtu.be URLs."""
+    if not url:
+        return ""
+    match = re.search(
+        r"(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})",
+        url,
+    )
+    return match.group(1) if match else ""
 
 
 def normalize_topic_key(text: str) -> str:
@@ -145,6 +157,8 @@ def parse_reddit_listing(payload: dict, subreddit: str, category: str) -> list[T
         ups = float(data.get("ups", 0))
         permalink = data.get("permalink", "")
         ref_url = f"https://www.reddit.com{permalink}" if permalink else ""
+        media_url = str(data.get("url_overridden_by_dest") or data.get("url") or "")
+        yt_id = extract_youtube_id(media_url)
         selftext = (data.get("selftext") or "").strip()[:350]
         topics.append(
             TrendTopic(
@@ -153,6 +167,7 @@ def parse_reddit_listing(payload: dict, subreddit: str, category: str) -> list[T
                 source=f"r/{subreddit}",
                 summary=selftext or f"Popular discussion on r/{subreddit}",
                 reference_url=ref_url,
+                youtube_video_id=yt_id,
                 score=min(95.0, ups / 100.0),
             )
         )

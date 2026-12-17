@@ -177,6 +177,24 @@ def generate_article(
         labels.append(category)
 
     body_html = sanitize_html_body(str(raw_data.get("html_body") or ""))
+    if topic.youtube_video_id:
+        yt_id = html.escape(topic.youtube_video_id)
+        safe_title = html.escape(title)
+        video_block = (
+            f'\n<div class="video-embed-wrap">'
+            f'<iframe allowfullscreen="allowfullscreen" loading="lazy" '
+            f'src="https://www.youtube.com/embed/{yt_id}" title="{safe_title}"></iframe>'
+            f"</div>\n"
+        )
+        # Insert video embed right after the first <h2> section or at the end
+        first_h2_close = body_html.find("</h2>")
+        if first_h2_close != -1:
+            next_p_end = body_html.find("</p>", first_h2_close)
+            insert_at = next_p_end + 4 if next_p_end != -1 else first_h2_close + 5
+            body_html = body_html[:insert_at] + video_block + body_html[insert_at:]
+        else:
+            body_html = body_html + video_block
+
     if cover_image_url:
         escaped_url = html.escape(cover_image_url)
         escaped_alt = html.escape(title)

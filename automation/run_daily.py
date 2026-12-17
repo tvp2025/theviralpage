@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 from automation.config import Config
-from automation.cover_image import fetch_pexels_image, generate_cover_png, slugify
+from automation.cover_image import generate_cover_png, resolve_cover_image, slugify
 from automation.generator import GeneratedArticle, generate_article
 from automation.publisher import publish_article
 from automation.trends import discover_topics, save_local_history
@@ -33,18 +33,16 @@ def prepare_daily_posts(config: Config) -> list[dict]:
     staged: list[dict] = []
     for topic in topics:
         slug = slugify(topic.title)
-        cover_url = ""
-        if config.pexels_api_key:
-            try:
-                cover_url = fetch_pexels_image(topic.title, config.pexels_api_key) or ""
-            except Exception:
-                cover_url = ""
-
-        if not cover_url:
-            cover_path = config.covers_dir / f"{slug}.png"
-            generate_cover_png(topic.title, topic.category, cover_path)
-            if config.github_raw_base:
-                cover_url = f"{config.github_raw_base}/assets/covers/{slug}.png"
+        cover_path = config.covers_dir / f"{slug}.png"
+        cover_url, wrote_local = resolve_cover_image(
+            title=topic.title,
+            category=topic.category,
+            output_path=cover_path,
+            pexels_api_key=config.pexels_api_key,
+            youtube_video_id=topic.youtube_video_id,
+        )
+        if not cover_url and wrote_local and config.github_raw_base:
+            cover_url = f"{config.github_raw_base}/assets/covers/{slug}.png"
 
         article = generate_article(topic=topic, config=config, cover_image_url=cover_url)
         staged.append(
