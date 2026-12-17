@@ -19,7 +19,10 @@ from automation.trends import (
     is_adsense_safe,
     is_duplicate_topic,
     parse_google_trends_rss,
+    parse_news_rss,
     parse_reddit_listing,
+    parse_reddit_rss,
+    parse_traffic_count,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -35,6 +38,8 @@ class TestThemeAndPipeline(unittest.TestCase):
 
         self.assertTrue(root.tag.endswith("html"))
         self.assertIn("width=device-width, initial-scale=1", raw)
+        self.assertIn("max-image-preview:large", raw)
+        self.assertIn("tvpRelatedGrid", raw)
         self.assertIn("https://www.tiktok.com/embed.js", raw)
         self.assertIn("<b:widget id='Blog1'", raw)
         self.assertIsNone(re.search(r"<script\b[^>]*/>", raw))
@@ -55,8 +60,32 @@ class TestThemeAndPipeline(unittest.TestCase):
         </rss>"""
         topics = parse_google_trends_rss(sample_rss)
         self.assertEqual(len(topics), 1)
-        self.assertEqual(topics[0].title, "Lola Young Messy Tour")
+        self.assertEqual(topics[0].title, "Lola Young announces new dates")
+        self.assertEqual(topics[0].traffic_volume, 50000)
+        self.assertEqual(parse_traffic_count("100,000+"), 100000)
         self.assertIn("50,000+", topics[0].summary)
+
+        reddit_atom = """<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <title>Out of the Loop on Viral Audio</title>
+            <link href="https://www.reddit.com/r/OutOfTheLoop/comments/abc/viral_audio/"/>
+            <content type="html">&lt;p&gt;Check this clip https://www.youtube.com/watch?v=irVNGjRFZGk&lt;/p&gt;</content>
+          </entry>
+        </feed>"""
+        rss_topics = parse_reddit_rss(reddit_atom, subreddit="OutOfTheLoop", category="Reddit")
+        self.assertEqual(len(rss_topics), 1)
+        self.assertEqual(rss_topics[0].youtube_video_id, "irVNGjRFZGk")
+
+        news_rss = """<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0"><channel><item>
+          <title>New Sci-Fi Release Date Set</title>
+          <link>https://variety.com/example</link>
+          <description>&lt;p&gt;Trailer drops today.&lt;/p&gt;</description>
+        </item></channel></rss>"""
+        news_topics = parse_news_rss(news_rss, source="Variety", category="Movies")
+        self.assertEqual(len(news_topics), 1)
+        self.assertEqual(news_topics[0].category, "Movies")
 
         self.assertTrue(is_adsense_safe("Mission Impossible Final Reckoning Box Office"))
         self.assertFalse(is_adsense_safe("How to install spyware to monitor calls and texts"))
