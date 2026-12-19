@@ -13,7 +13,7 @@ from PIL import Image
 import requests
 
 from automation.config import Config
-from automation.cover_image import generate_cover_png, generate_gemini_cover
+from automation.cover_image import _is_photo_candidate_url, generate_cover_png, generate_gemini_cover
 from automation.generator import _call_gemini, sanitize_html_body
 from automation.run_daily import run_daily
 from automation.trends import (
@@ -168,6 +168,9 @@ class TestThemeAndPipeline(unittest.TestCase):
             self.assertIn("gemini-3.6-flash:generateContent", mock_post.call_args.args[0])
 
     def test_generate_cover_png_creates_1200x630_image(self) -> None:
+        self.assertFalse(_is_photo_candidate_url("https://upload.wikimedia.org/Tennessee_Volunteers_logo.png"))
+        self.assertFalse(_is_photo_candidate_url("https://upload.wikimedia.org/49ers_uniform.png"))
+        self.assertTrue(_is_photo_candidate_url("https://upload.wikimedia.org/stadium_crowd.jpg"))
         with tempfile.TemporaryDirectory() as tmp:
             out_png = Path(tmp) / "cover.png"
             generate_cover_png("Inside 2026's Biggest Viral Sound", "Trends", out_png)
