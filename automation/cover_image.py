@@ -23,7 +23,28 @@ CATEGORY_FALLBACK_QUERIES = {
     "Reddit": ("laptop keyboard coffee", "community discussion"),
 }
 
+NON_PHOTO_URL_TOKENS = (
+    "logo",
+    "wordmark",
+    "icon",
+    "crest",
+    "seal",
+    "coat_of_arms",
+    "flag",
+    "uniform",
+    "jersey_template",
+    "diagram",
+    "map",
+    ".svg",
+)
+
 USER_AGENT = "TheViralPageBot/2.0 (+https://www.theviralpage.com)"
+
+
+def _is_photo_candidate_url(url: str) -> bool:
+    """Reject logos, icons, flags, uniforms, diagrams, and vector SVGs."""
+    lowered = (url or "").lower()
+    return bool(lowered) and not any(tok in lowered for tok in NON_PHOTO_URL_TOKENS)
 
 
 def slugify(text: str, max_len: int = 60) -> str:
@@ -157,7 +178,7 @@ def fetch_wikipedia_cover(query: str, output_path: Path, timeout: int = 12) -> O
         img_url = thumb.get("source")
         width = thumb.get("width") or 0
         height = thumb.get("height") or 0
-        if not img_url or width < 500 or (height and (width / height) < 0.75):
+        if not _is_photo_candidate_url(img_url) or width < 500 or (height and (width / height) < 0.85):
             continue
         img_resp = requests.get(img_url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
         if img_resp.ok and len(img_resp.content) > 5000:
@@ -199,10 +220,10 @@ def fetch_wikimedia_cover(query: str, output_path: Path, timeout: int = 12) -> O
         height = info.get("height") or 0
         if mime not in ("image/jpeg", "image/png", "image/webp"):
             continue
-        if width < 600 or (height and (width / height) < 0.75):
+        if width < 600 or (height and (width / height) < 0.85):
             continue
         img_url = info.get("thumburl") or info.get("url")
-        if not img_url:
+        if not _is_photo_candidate_url(img_url):
             continue
         img_resp = requests.get(img_url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
         if img_resp.ok and len(img_resp.content) > 5000:
