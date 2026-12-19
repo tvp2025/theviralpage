@@ -35,6 +35,58 @@ BLOCKED_KEYWORDS = (
     "cryptocurrency scam",
 )
 
+OFF_NICHE_KEYWORDS = (
+    "injury report",
+    "starting xi",
+    "lineup choices",
+    "point spread",
+    "betting odds",
+    "how to watch",
+    "bundesliga",
+    "serie a",
+    "la liga",
+    "ligue 1",
+    "fantasy premier league",
+    "live alle",
+    "punta su",
+)
+
+NON_ENGLISH_MARKERS = (
+    " alle ",
+    " gegen ",
+    " partido ",
+    " contre ",
+    " nella ",
+    " sulla ",
+    " oggi ",
+    " avec ",
+    " pour ",
+)
+
+NICHE_BOOST_KEYWORDS = (
+    "viral",
+    "tiktok",
+    "youtube",
+    "reddit",
+    "movie",
+    "trailer",
+    "netflix",
+    "streaming",
+    "ai",
+    "apple",
+    "iphone",
+    "tech",
+    "game",
+    "gaming",
+    "meme",
+    "trend",
+    "music",
+    "celebrity",
+    "box office",
+    "social media",
+    "internet",
+)
+
 REDDIT_SOURCES = (
     ("popculturechat", "Trends"),
     ("OutOfTheLoop", "Reddit"),
@@ -94,6 +146,26 @@ def is_adsense_safe(text: str) -> bool:
     """Return False if the topic contains policy-risky keywords."""
     lowered = text.lower()
     return not any(bad in lowered for bad in BLOCKED_KEYWORDS)
+
+
+def is_relevant_viral_topic(title: str, summary: str = "") -> bool:
+    """Keep English viral culture, entertainment, tech, and community stories; skip routine sports/non-English items."""
+    combined = f" {title} {summary} ".lower()
+    if any(bad in combined for bad in OFF_NICHE_KEYWORDS):
+        return False
+    if any(marker in combined for marker in NON_ENGLISH_MARKERS):
+        return False
+    non_ascii = sum(1 for ch in title if ord(ch) > 127)
+    if title and (non_ascii / len(title)) > 0.2:
+        return False
+    return True
+
+
+def niche_relevance_boost(title: str, summary: str = "") -> float:
+    """Boost viral-culture, tech, entertainment, and social-media stories in ranking."""
+    combined = f"{title} {summary}".lower()
+    matches = sum(1 for kw in NICHE_BOOST_KEYWORDS if kw in combined)
+    return min(30.0, matches * 10.0)
 
 
 def is_duplicate_topic(candidate: str, existing_titles: Iterable[str]) -> bool:
@@ -348,10 +420,17 @@ def discover_topics(
 
     selected: list[TrendTopic] = []
     seen_titles = list(existing_titles)
-    for topic in sorted(candidates, key=lambda t: t.score, reverse=True):
+    ranked = sorted(
+        candidates,
+        key=lambda t: t.score + niche_relevance_boost(t.title, t.summary),
+        reverse=True,
+    )
+    for topic in ranked:
         if min_traffic_threshold > 0 and topic.source == "Google Trends" and topic.traffic_volume < min_traffic_threshold:
             continue
         if not is_adsense_safe(f"{topic.title} {topic.summary}"):
+            continue
+        if not is_relevant_viral_topic(topic.title, topic.summary):
             continue
         if is_duplicate_topic(topic.title, seen_titles):
             continue

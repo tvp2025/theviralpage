@@ -25,8 +25,9 @@ Rules:
    - <h2>Why It's Going Viral</h2>
    - <h2>Key Context &amp; Takeaways</h2> (include a <ul> bullet list)
    - <h2>What People Are Saying</h2> (end with a brief question inviting readers to share their thoughts in the comments)
-7. Target 450-650 words. Keep tone informative, lively, and family-friendly / advertiser-safe.
-8. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
+7. Include 1 natural internal link in the prose to a relevant topic hub on theviralpage.com (e.g. <a href="https://www.theviralpage.com/search/label/Trends">latest viral trends</a>, <a href="https://www.theviralpage.com/search/label/Movies">movie and entertainment updates</a>, <a href="https://www.theviralpage.com/search/label/Technology">trending tech stories</a>, or <a href="https://www.theviralpage.com/search/label/Reddit">viral Reddit discussions</a>).
+8. Target 450-650 words. Keep tone informative, lively, and family-friendly / advertiser-safe.
+9. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
 """
 
 # Patterns stripped if an LLM ever leaks citation artifacts or unsafe tags
