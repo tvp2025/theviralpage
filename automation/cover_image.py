@@ -16,6 +16,13 @@ CATEGORY_PALETTES = {
     "Reddit": ((28, 25, 23), (249, 115, 22), (234, 179, 8)),
 }
 
+CATEGORY_FALLBACK_QUERIES = {
+    "Trends": ("social media smartphone", "concert crowd"),
+    "Movies": ("movie theater", "film production"),
+    "Technology": ("smartphone technology", "computer circuit"),
+    "Reddit": ("laptop keyboard coffee", "community discussion"),
+}
+
 USER_AGENT = "TheViralPageBot/2.0 (+https://www.theviralpage.com)"
 
 
@@ -25,11 +32,16 @@ def slugify(text: str, max_len: int = 60) -> str:
     return slug[:max_len].strip("-") or "viral-story"
 
 
-def _fit_and_save_png(image_bytes: bytes, output_path: Path, size: tuple[int, int] = (1200, 630)) -> Path:
-    """Decode raw image bytes, center-crop to 1200x630, and save as PNG."""
+def _fit_and_save_png(
+    image_bytes: bytes,
+    output_path: Path,
+    size: tuple[int, int] = (1200, 630),
+    centering: tuple[float, float] = (0.5, 0.25),
+) -> Path:
+    """Decode raw image bytes, crop to 1200x630 (upper-biased for portraits), and save as PNG."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with Image.open(BytesIO(image_bytes)) as img:
-        fitted = ImageOps.fit(img.convert("RGB"), size, method=Image.Resampling.LANCZOS)
+        fitted = ImageOps.fit(img.convert("RGB"), size, method=Image.Resampling.LANCZOS, centering=centering)
         fitted.save(output_path, format="PNG", optimize=True)
     return output_path
 
@@ -120,9 +132,46 @@ def fetch_pexels_image(query: str, api_key: str, timeout: int = 12) -> Optional[
     return photos[0].get("src", {}).get("large")
 
 
+def fetch_wikipedia_cover(query: str, output_path: Path, timeout: int = 12) -> Optional[Path]:
+    """Fetch a high-res lead photograph via Wikipedia's PageImages API (free, no API key)."""
+    clean_query = " ".join(re.findall(r"[A-Za-z0-9'-]+", query)[:5])
+    if not clean_query:
+        return None
+    resp = requests.get(
+        "https://en.wikipedia.org/w/api.php",
+        params={
+            "action": "query",
+            "generator": "search",
+            "gsrsearch": clean_query,
+            "gsrlimit": 4,
+            "prop": "pageimages",
+            "pithumbsize": 1200,
+            "format": "json",
+        },
+        headers={"User-Agent": USER_AGENT},
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    for page in (resp.json().get("query") or {}).get("pages", {}).values():
+        thumb = page.get("thumbnail") or {}
+        img_url = thumb.get("source")
+        width = thumb.get("width") or 0
+        height = thumb.get("height") or 0
+        if not img_url or width < 500 or (height and (width / height) < 0.75):
+            continue
+        img_resp = requests.get(img_url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
+        if img_resp.ok and len(img_resp.content) > 5000:
+            try:
+                return _fit_and_save_png(img_resp.content, output_path)
+            except Exception:
+                continue
+    return None
+
+
 def fetch_wikimedia_cover(query: str, output_path: Path, timeout: int = 12) -> Optional[Path]:
     """Fetch a landscape photograph from Wikimedia Commons (free, no API key required)."""
-    clean_query = " ".join(re.findall(r"[A-Za-z0-9]+", query)[:5])
+    words = re.findall(r"[A-Za-z0-9]+", query)
+    clean_query = " ".join(words[:4])
     if not clean_query:
         return None
     resp = requests.get(
@@ -142,7 +191,7 @@ def fetch_wikimedia_cover(query: str, output_path: Path, timeout: int = 12) -> O
         timeout=timeout,
     )
     resp.raise_for_status()
-    pages = resp.json().get("query", {}).get("pages", {}).values()
+    pages = (resp.json().get("query") or {}).get("pages", {}).values()
     for page in pages:
         info = (page.get("imageinfo") or [{}])[0]
         mime = str(info.get("mime", ""))
@@ -150,7 +199,7 @@ def fetch_wikimedia_cover(query: str, output_path: Path, timeout: int = 12) -> O
         height = info.get("height") or 0
         if mime not in ("image/jpeg", "image/png", "image/webp"):
             continue
-        if width < 600 or (height and width < height):
+        if width < 600 or (height and (width / height) < 0.75):
             continue
         img_url = info.get("thumburl") or info.get("url")
         if not img_url:
@@ -240,11 +289,12 @@ def resolve_cover_image(
     pexels_api_key: str = "",
     youtube_video_id: str = "",
     gemini_api_key: str = "",
+    image_keywords: Optional[list[str]] = None,
 ) -> tuple[str, bool]:
     """
     Resolve a visual cover image without requiring Pexels or repeating headline text.
 
-    Order: YouTube thumbnail -> Gemini Image API -> Pexels (if set) -> Wikimedia Commons -> Openverse -> geometric fallback.
+    Order: YouTube thumbnail -> Gemini Image API -> Wikipedia/Wikimedia keywords -> Openverse -> category photo -> geometric fallback.
     Returns `(external_url_if_any, local_file_written)`.
     """
     if youtube_video_id:
@@ -269,12 +319,27 @@ def resolve_cover_image(
         except Exception:
             pass
 
-    for fetcher in (
-        lambda: fetch_wikimedia_cover(title, output_path),
-        lambda: fetch_openverse_cover(f"{title} {category}", output_path),
-    ):
+    search_queries = [q for q in (image_keywords or []) if q] + [title]
+    for q in search_queries:
+        for fetcher in (
+            lambda q=q: fetch_wikipedia_cover(q, output_path),
+            lambda q=q: fetch_wikimedia_cover(q, output_path),
+        ):
+            try:
+                if fetcher():
+                    return "", True
+            except Exception:
+                continue
+
+    try:
+        if fetch_openverse_cover(f"{title} {category}", output_path):
+            return "", True
+    except Exception:
+        pass
+
+    for fallback_q in CATEGORY_FALLBACK_QUERIES.get(category, CATEGORY_FALLBACK_QUERIES["Trends"]):
         try:
-            if fetcher():
+            if fetch_wikimedia_cover(fallback_q, output_path):
                 return "", True
         except Exception:
             continue

@@ -15,17 +15,18 @@ SYSTEM_PROMPT = """You are the senior digital culture editor for The Viral Page 
 Write an engaging, original, AdSense-policy-compliant article explaining a current trending topic.
 
 Rules:
-1. Return ONLY valid JSON with keys: "title", "meta_description", "category", "labels", "html_body".
+1. Return ONLY valid JSON with keys: "title", "meta_description", "category", "labels", "image_keywords", "html_body".
 2. "category" must be one of: "Trends", "Movies", "Technology", "Reddit".
 3. "labels" must be an array of 2-3 short labels including the category and "Article".
-4. "html_body" must be clean semantic HTML using ONLY: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <a>.
-5. Structure "html_body" with 4 clear sections:
+4. "image_keywords" must be an array of 2 short 2-3 word photo search phrases (e.g. ["Leanne Morgan", "college football stadium"]) suitable for Wikimedia/Wikipedia photography.
+5. "html_body" must be clean semantic HTML using ONLY: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <a>.
+6. Structure "html_body" with 4 clear sections:
    - Opening hook paragraph explaining what happened or why everyone is talking about it
    - <h2>Why It's Going Viral</h2>
    - <h2>Key Context &amp; Takeaways</h2> (include a <ul> bullet list)
    - <h2>What People Are Saying</h2> (end with a brief question inviting readers to share their thoughts in the comments)
-6. Target 450-650 words. Keep tone informative, lively, and family-friendly / advertiser-safe.
-7. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
+7. Target 450-650 words. Keep tone informative, lively, and family-friendly / advertiser-safe.
+8. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
 """
 
 # Patterns stripped if an LLM ever leaks citation artifacts or unsafe tags
@@ -47,6 +48,7 @@ class GeneratedArticle:
     labels: list[str]
     html_body: str
     cover_image_url: str = ""
+    image_keywords: list[str] = ()  # type: ignore[assignment]
 
 
 def sanitize_html_body(raw_html: str) -> str:
@@ -192,6 +194,7 @@ def build_template_fallback(topic: TrendTopic) -> dict:
         "meta_description": f"Why {topic.title} is trending today and what you need to know.",
         "category": topic.category,
         "labels": ["Article", topic.category],
+        "image_keywords": [topic.title, topic.category],
         "html_body": body,
     }
 
@@ -258,6 +261,9 @@ def generate_article(
         )
         body_html = hero_figure + body_html
 
+    raw_keywords = raw_data.get("image_keywords") or []
+    image_keywords = [str(k).strip() for k in raw_keywords if str(k).strip()][:4]
+
     return GeneratedArticle(
         title=title,
         meta_description=str(raw_data.get("meta_description") or "").strip()[:160],
@@ -265,4 +271,5 @@ def generate_article(
         labels=labels[:5],
         html_body=body_html,
         cover_image_url=cover_image_url,
+        image_keywords=image_keywords,
     )

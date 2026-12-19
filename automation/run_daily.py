@@ -3,6 +3,7 @@
 import argparse
 from dataclasses import replace
 from datetime import datetime, timezone
+import html
 import json
 from pathlib import Path
 import sys
@@ -34,19 +35,29 @@ def prepare_daily_posts(config: Config) -> list[dict]:
     staged: list[dict] = []
     for topic in topics:
         slug = slugify(topic.title)
+        article = generate_article(topic=topic, config=config, cover_image_url="")
         cover_path = config.covers_dir / f"{slug}.png"
         cover_url, wrote_local = resolve_cover_image(
-            title=topic.title,
-            category=topic.category,
+            title=article.title,
+            category=article.category,
             output_path=cover_path,
             pexels_api_key=config.pexels_api_key,
             youtube_video_id=topic.youtube_video_id,
             gemini_api_key=config.gemini_api_key,
+            image_keywords=article.image_keywords,
         )
         if not cover_url and wrote_local and config.github_raw_base:
             cover_url = f"{config.github_raw_base}/assets/covers/{slug}.png"
 
-        article = generate_article(topic=topic, config=config, cover_image_url=cover_url)
+        body_html = article.html_body
+        if cover_url:
+            hero_figure = (
+                f'<figure class="post-hero-image">'
+                f'<img src="{html.escape(cover_url)}" alt="{html.escape(article.title)}" loading="eager"/>'
+                f"</figure>\n"
+            )
+            body_html = hero_figure + body_html
+
         staged.append(
             {
                 "topic_title": topic.title,
@@ -56,8 +67,8 @@ def prepare_daily_posts(config: Config) -> list[dict]:
                     "meta_description": article.meta_description,
                     "category": article.category,
                     "labels": article.labels,
-                    "html_body": article.html_body,
-                    "cover_image_url": article.cover_image_url,
+                    "html_body": body_html,
+                    "cover_image_url": cover_url,
                 },
             }
         )
