@@ -41,6 +41,7 @@ def prepare_daily_posts(config: Config) -> list[dict]:
             output_path=cover_path,
             pexels_api_key=config.pexels_api_key,
             youtube_video_id=topic.youtube_video_id,
+            gemini_api_key=config.gemini_api_key,
         )
         if not cover_url and wrote_local and config.github_raw_base:
             cover_url = f"{config.github_raw_base}/assets/covers/{slug}.png"

@@ -1,5 +1,6 @@
-"""Editorial cover image resolver: Pexels, YouTube thumbnails, Openverse CC0, and abstract fallback."""
+"""Editorial cover image resolver: YouTube thumbnails, Gemini Image API, Wikimedia Commons, Openverse, and abstract fallback."""
 
+import base64
 from io import BytesIO
 from pathlib import Path
 import re
@@ -33,8 +34,77 @@ def _fit_and_save_png(image_bytes: bytes, output_path: Path, size: tuple[int, in
     return output_path
 
 
+def _discover_gemini_image_models(api_key: str, timeout: int = 15) -> list[str]:
+    """Discover active Gemini image-generation models supporting generateContent."""
+    resp = requests.get(
+        "https://generativelanguage.googleapis.com/v1beta/models",
+        headers={"x-goog-api-key": api_key},
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    found: list[str] = []
+    for item in resp.json().get("models", []):
+        name = str(item.get("name", "")).removeprefix("models/")
+        methods = item.get("supportedGenerationMethods", [])
+        if "generateContent" in methods and "image" in name.lower() and "gemini" in name.lower():
+            found.append(name)
+    return sorted(found, reverse=True)
+
+
+def generate_gemini_cover(
+    title: str,
+    category: str,
+    api_key: str,
+    output_path: Path,
+    timeout: int = 60,
+) -> Optional[Path]:
+    """Generate a bespoke 16:9 zero-text editorial cover using Gemini Image Generation."""
+    if not api_key:
+        return None
+
+    prompt = (
+        f"Create a clean 16:9 widescreen editorial magazine photograph or cinematic illustration "
+        f"representing the {category} story: {title}. "
+        "CRITICAL: Do NOT include any text, words, letters, titles, logos, or watermarks anywhere in the image."
+    )
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseModalities": ["TEXT", "IMAGE"],
+            "imageConfig": {"aspectRatio": "16:9", "imageSize": "1K"},
+        },
+    }
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+
+    candidates = ["gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-2.5-flash-image"]
+    try:
+        for m in _discover_gemini_image_models(api_key):
+            if m not in candidates:
+                candidates.insert(0, m)
+    except Exception:
+        pass
+
+    for model_name in candidates:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+        except Exception:
+            continue
+        if resp.status_code == 404:
+            continue
+        if not resp.ok:
+            continue
+        for cand in resp.json().get("candidates", []):
+            for part in cand.get("content", {}).get("parts", []):
+                inline = part.get("inlineData") or part.get("inline_data") or {}
+                b64 = inline.get("data")
+                if b64:
+                    return _fit_and_save_png(base64.b64decode(b64), output_path)
+    return None
+
+
 def fetch_pexels_image(query: str, api_key: str, timeout: int = 12) -> Optional[str]:
-    """Optionally fetch a landscape photo URL from Pexels."""
+    """Optionally fetch a landscape photo URL from Pexels if an existing key is configured."""
     if not api_key:
         return None
     resp = requests.get(
@@ -48,6 +118,50 @@ def fetch_pexels_image(query: str, api_key: str, timeout: int = 12) -> Optional[
     if not photos:
         return None
     return photos[0].get("src", {}).get("large")
+
+
+def fetch_wikimedia_cover(query: str, output_path: Path, timeout: int = 12) -> Optional[Path]:
+    """Fetch a landscape photograph from Wikimedia Commons (free, no API key required)."""
+    clean_query = " ".join(re.findall(r"[A-Za-z0-9]+", query)[:5])
+    if not clean_query:
+        return None
+    resp = requests.get(
+        "https://commons.wikimedia.org/w/api.php",
+        params={
+            "action": "query",
+            "generator": "search",
+            "gsrsearch": clean_query,
+            "gsrnamespace": 6,
+            "gsrlimit": 6,
+            "prop": "imageinfo",
+            "iiprop": "url|mime|size",
+            "iiurlwidth": 1200,
+            "format": "json",
+        },
+        headers={"User-Agent": USER_AGENT},
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    pages = resp.json().get("query", {}).get("pages", {}).values()
+    for page in pages:
+        info = (page.get("imageinfo") or [{}])[0]
+        mime = str(info.get("mime", ""))
+        width = info.get("width") or 0
+        height = info.get("height") or 0
+        if mime not in ("image/jpeg", "image/png", "image/webp"):
+            continue
+        if width < 600 or (height and width < height):
+            continue
+        img_url = info.get("thumburl") or info.get("url")
+        if not img_url:
+            continue
+        img_resp = requests.get(img_url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
+        if img_resp.ok and len(img_resp.content) > 5000:
+            try:
+                return _fit_and_save_png(img_resp.content, output_path)
+            except Exception:
+                continue
+    return None
 
 
 def fetch_openverse_cover(query: str, output_path: Path, timeout: int = 12) -> Optional[Path]:
@@ -109,7 +223,6 @@ def generate_cover_png(title: str, category: str, output_path: Path) -> Path:
         b = int(base_rgb[2] * (1 - ratio) + accent_a[2] * ratio * 0.45)
         draw.line([(0, y), (width, y)], fill=(r, g, b))
 
-    # Layered geometric editorial accents (no headline text)
     draw.ellipse([(680, -140), (1320, 500)], outline=accent_a, width=4)
     draw.ellipse([(760, -60), (1240, 420)], outline=accent_b, width=3)
     draw.rounded_rectangle([(90, 120), (470, 510)], radius=32, outline=accent_b, width=3)
@@ -126,12 +239,28 @@ def resolve_cover_image(
     output_path: Path,
     pexels_api_key: str = "",
     youtube_video_id: str = "",
+    gemini_api_key: str = "",
 ) -> tuple[str, bool]:
     """
-    Resolve a visual cover image without repeating headline text.
+    Resolve a visual cover image without requiring Pexels or repeating headline text.
 
+    Order: YouTube thumbnail -> Gemini Image API -> Pexels (if set) -> Wikimedia Commons -> Openverse -> geometric fallback.
     Returns `(external_url_if_any, local_file_written)`.
     """
+    if youtube_video_id:
+        try:
+            if fetch_youtube_thumbnail(youtube_video_id, output_path):
+                return "", True
+        except Exception:
+            pass
+
+    if gemini_api_key:
+        try:
+            if generate_gemini_cover(title, category, gemini_api_key, output_path):
+                return "", True
+        except Exception:
+            pass
+
     if pexels_api_key:
         try:
             pexels_url = fetch_pexels_image(title, pexels_api_key)
@@ -140,18 +269,15 @@ def resolve_cover_image(
         except Exception:
             pass
 
-    if youtube_video_id:
+    for fetcher in (
+        lambda: fetch_wikimedia_cover(title, output_path),
+        lambda: fetch_openverse_cover(f"{title} {category}", output_path),
+    ):
         try:
-            if fetch_youtube_thumbnail(youtube_video_id, output_path):
+            if fetcher():
                 return "", True
         except Exception:
-            pass
-
-    try:
-        if fetch_openverse_cover(f"{title} {category}", output_path):
-            return "", True
-    except Exception:
-        pass
+            continue
 
     generate_cover_png(title, category, output_path)
     return "", True
