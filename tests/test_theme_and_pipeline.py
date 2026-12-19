@@ -21,6 +21,7 @@ from automation.trends import (
     extract_youtube_id,
     is_adsense_safe,
     is_duplicate_topic,
+    is_relevant_viral_topic,
     parse_google_trends_rss,
     parse_news_rss,
     parse_reddit_listing,
@@ -43,6 +44,8 @@ class TestThemeAndPipeline(unittest.TestCase):
         self.assertIn("width=device-width, initial-scale=1", raw)
         self.assertIn("max-image-preview:large", raw)
         self.assertIn("tvpRelatedGrid", raw)
+        self.assertIn("datePublished", raw)
+        self.assertIn("mainEntityOfPage", raw)
         self.assertIn("https://www.tiktok.com/embed.js", raw)
         self.assertIn("<b:widget id='Blog1'", raw)
         self.assertIsNone(re.search(r"<script\b[^>]*/>", raw))
@@ -92,6 +95,9 @@ class TestThemeAndPipeline(unittest.TestCase):
 
         self.assertTrue(is_adsense_safe("Mission Impossible Final Reckoning Box Office"))
         self.assertFalse(is_adsense_safe("How to install spyware to monitor calls and texts"))
+        self.assertTrue(is_relevant_viral_topic("Avengers: Doomsday Official Trailer Breaks Records"))
+        self.assertFalse(is_relevant_viral_topic("Live alle 15: Sassuolo-Parma, D'Aversa punta su Berardi"))
+        self.assertFalse(is_relevant_viral_topic("Watch Bundesliga: Bayern Munich v Werder Bremen"))
         self.assertTrue(is_duplicate_topic("Lola Young Messy TikTok Trend", ["Lola Young: Messy TikTok Trend"]))
         self.assertFalse(is_duplicate_topic("New Sci-Fi Movie Trailer", ["Lola Young Messy TikTok Trend"]))
 
