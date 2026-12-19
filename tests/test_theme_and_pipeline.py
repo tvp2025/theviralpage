@@ -1,5 +1,7 @@
 """Tests for the Blogger XML theme, trend discovery, sanitizer, cover generator, and dry-run pipeline."""
 
+import base64
+from io import BytesIO
 from pathlib import Path
 import re
 import tempfile
@@ -11,7 +13,7 @@ from PIL import Image
 import requests
 
 from automation.config import Config
-from automation.cover_image import generate_cover_png
+from automation.cover_image import generate_cover_png, generate_gemini_cover
 from automation.generator import _call_gemini, sanitize_html_body
 from automation.run_daily import run_daily
 from automation.trends import (
@@ -167,6 +169,29 @@ class TestThemeAndPipeline(unittest.TestCase):
             with Image.open(out_png) as img:
                 self.assertEqual(img.size, (1200, 630))
 
+    def test_generate_gemini_cover_saves_1200x630_png(self) -> None:
+        buf = BytesIO()
+        Image.new("RGB", (640, 360), color=(30, 60, 120)).save(buf, format="PNG")
+        b64_png = base64.b64encode(buf.getvalue()).decode("ascii")
+
+        r_models = MagicMock(status_code=200, ok=True)
+        r_models.json.return_value = {
+            "models": [{"name": "models/gemini-3.1-flash-image", "supportedGenerationMethods": ["generateContent"]}]
+        }
+        r_img = MagicMock(status_code=200, ok=True)
+        r_img.json.return_value = {
+            "candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "image/png", "data": b64_png}}]}}]
+        }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_png = Path(tmp) / "gemini_cover.png"
+            with patch("automation.cover_image.requests.get", return_value=r_models), \
+                 patch("automation.cover_image.requests.post", return_value=r_img):
+                res = generate_gemini_cover("Orbital AI Clusters", "Technology", "test-key", out_png)
+            self.assertEqual(res, out_png)
+            with Image.open(out_png) as img:
+                self.assertEqual(img.size, (1200, 630))
+
     def test_dry_run_pipeline_end_to_end(self) -> None:
         sample_topics = [
             TrendTopic(
@@ -189,6 +214,7 @@ class TestThemeAndPipeline(unittest.TestCase):
             )
             with patch("automation.run_daily.discover_topics", return_value=sample_topics), \
                  patch("automation.cover_image.fetch_youtube_thumbnail", return_value=None), \
+                 patch("automation.cover_image.fetch_wikimedia_cover", return_value=None), \
                  patch("automation.cover_image.fetch_openverse_cover", return_value=None):
                 count = run_daily(cfg)
 
