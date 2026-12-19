@@ -214,6 +214,7 @@ class TestThemeAndPipeline(unittest.TestCase):
             )
             with patch("automation.run_daily.discover_topics", return_value=sample_topics), \
                  patch("automation.cover_image.fetch_youtube_thumbnail", return_value=None), \
+                 patch("automation.cover_image.fetch_wikipedia_cover", return_value=None), \
                  patch("automation.cover_image.fetch_wikimedia_cover", return_value=None), \
                  patch("automation.cover_image.fetch_openverse_cover", return_value=None):
                 count = run_daily(cfg)
