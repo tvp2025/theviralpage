@@ -9,7 +9,7 @@
 
   <!-- Clean Page Title -->
   <b:if cond='data:blog.pageType == &quot;index&quot;'>
-    <title><data:blog.title/> — Trending Stories, Culture &amp; Entertainment</title>
+    <title><data:blog.title/> — Daily Viral Stories, Trends &amp; Entertainment</title>
   <b:else/>
     <title><data:blog.pageName/> | <data:blog.title/></title>
   </b:if>
@@ -42,21 +42,8 @@
   </script>
   -->
 
-  <!-- JSON-LD Structured Data for SEO -->
-  <b:if cond='data:blog.pageType == &quot;item&quot;'>
-    <script type='application/ld+json'>
-    {
-      "@context": "https://schema.org",
-      "@type": "BlogPosting",
-      "headline": "<data:blog.pageName/>",
-      "url": "<data:blog.canonicalUrl/>",
-      "publisher": {
-        "@type": "Organization",
-        "name": "The Viral Page"
-      }
-    }
-    </script>
-  <b:else/>
+  <!-- WebSite JSON-LD Structured Data for SEO (BlogPosting is emitted in postFull with full post fields) -->
+  <b:if cond='data:blog.pageType != &quot;item&quot;'>
     <script type='application/ld+json'>
     {
       "@context": "https://schema.org",
@@ -1327,6 +1314,32 @@ img {
                 <div class='article-disclosure'>
                   <strong>Editorial Note:</strong> The Viral Page covers emerging internet trends, pop culture, and digital stories. Some outbound links may be affiliate links that help support our reporting at no extra cost to you. See our <a href='/p/disclaimer.html'>Disclosure</a>.
                 </div>
+                <script type='application/ld+json'>
+                {
+                  "@context": "https://schema.org",
+                  "@type": "BlogPosting",
+                  "mainEntityOfPage": {
+                    "@type": "WebPage",
+                    "@id": "<data:post.url/>"
+                  },
+                  "headline": "<data:blog.pageName/>",
+                  "url": "<data:post.url/>",
+                  "datePublished": "<data:post.timestampISO8601/>",
+                  "image": "<b:if cond='data:post.firstImageUrl'><data:post.firstImageUrl/><b:else/>https://raw.githubusercontent.com/tvp2025/theviralpage/main/assets/default-og.png</b:if>",
+                  "author": {
+                    "@type": "Person",
+                    "name": "<b:if cond='data:post.author'><data:post.author/><b:else/>The Viral Page Editorial Team</b:if>"
+                  },
+                  "publisher": {
+                    "@type": "Organization",
+                    "name": "The Viral Page",
+                    "logo": {
+                      "@type": "ImageObject",
+                      "url": "https://raw.githubusercontent.com/tvp2025/theviralpage/main/assets/default-og.png"
+                    }
+                  }
+                }
+                </script>
               </b:if>
             </article>
 
@@ -1567,12 +1580,15 @@ img {
       var currentUrl = (wrap.getAttribute('data-current-url') || window.location.href).replace(/^https?:/, '');
 
       function extractThumb(entry) {
+        var html = (entry.content && entry.content.$t) || '';
+        var m = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+        if (m && m[1]) {
+          return m[1];
+        }
         if (entry.media$thumbnail && entry.media$thumbnail.url) {
           return entry.media$thumbnail.url.replace(/\/s\d+(-c)?\//, '/w640-h360-c/');
         }
-        var html = (entry.content && entry.content.$t) || '';
-        var m = html.match(/<img[^>]+src=["']([^"']+)["']/i);
-        return m ? m[1] : '';
+        return '';
       }
 
       fetch('/feeds/posts/default?alt=json&max-results=12')
