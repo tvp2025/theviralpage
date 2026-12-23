@@ -17,7 +17,7 @@ Write an engaging, original, AdSense-policy-compliant article explaining a curre
 
 Rules:
 1. Return ONLY valid JSON with keys: "title", "meta_description", "category", "labels", "image_keywords", "html_body".
-2. "category" must be one of: "Trends", "Movies", "Technology", "Gaming", "Deals", "Reddit".
+2. "category" must be one of: "Trends", "Movies", "Technology", "Gaming", "Deals".
 3. "labels" must be an array of 1-2 specific topic labels matching the story (e.g. ["Gaming", "Trends"] or ["Deals", "Technology"]). Do NOT include generic labels like "Article".
 4. "image_keywords" must be an array of 2 short 2-3 word photo search phrases (e.g. ["Leanne Morgan", "college football stadium"]) suitable for Wikimedia/Wikipedia photography.
 5. "html_body" must be clean semantic HTML using ONLY: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <a>.
@@ -26,7 +26,7 @@ Rules:
    - <h2>Why It's Going Viral</h2>
    - <h2>Key Context &amp; Takeaways</h2> (include a <ul> bullet list)
    - <h2>What People Are Saying</h2> (end with a brief question inviting readers to share their thoughts in the comments)
-7. Include 1 natural internal link in the prose to a relevant topic hub on theviralpage.com (e.g. <a href="https://www.theviralpage.com/search/label/Trends">latest viral trends</a>, <a href="https://www.theviralpage.com/search/label/Movies">movie and entertainment updates</a>, <a href="https://www.theviralpage.com/search/label/Technology">trending tech stories</a>, <a href="https://www.theviralpage.com/search/label/Gaming">gaming news</a>, <a href="https://www.theviralpage.com/search/label/Deals">top tech deals and alerts</a>, or <a href="https://www.theviralpage.com/search/label/Reddit">viral Reddit discussions</a>).
+7. Include 1 natural internal link in the prose to a relevant topic hub on theviralpage.com (e.g. <a href="https://www.theviralpage.com/search/label/Trends">latest viral trends</a>, <a href="https://www.theviralpage.com/search/label/Movies">movie and entertainment updates</a>, <a href="https://www.theviralpage.com/search/label/Technology">trending tech stories</a>, <a href="https://www.theviralpage.com/search/label/Gaming">gaming news</a>, or <a href="https://www.theviralpage.com/search/label/Deals">top tech deals and alerts</a>).
 8. Target 450-650 words. Keep tone informative, lively, and family-friendly / advertiser-safe.
 9. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
 """

@@ -89,7 +89,7 @@ NICHE_BOOST_KEYWORDS = (
 
 REDDIT_SOURCES = (
     ("popculturechat", "Trends"),
-    ("OutOfTheLoop", "Reddit"),
+    ("OutOfTheLoop", "Trends"),
     ("movies", "Movies"),
     ("gaming", "Gaming"),
     ("technology", "Technology"),
