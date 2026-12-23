@@ -1148,6 +1148,8 @@ img {
         <a href='/search/label/Trends'>Trends</a>
         <a href='/search/label/Movies'>Movies</a>
         <a href='/search/label/Technology'>Tech</a>
+        <a href='/search/label/Gaming'>Gaming</a>
+        <a href='/search/label/Deals'>Deals</a>
         <a href='/search/label/Reddit'>Reddit</a>
         <a href='/p/about.html'>About</a>
       </nav>
@@ -1546,6 +1548,8 @@ img {
             <li><a href='/search/label/Trends'>Viral Trends</a></li>
             <li><a href='/search/label/Movies'>Movies &amp; TV</a></li>
             <li><a href='/search/label/Technology'>Technology</a></li>
+            <li><a href='/search/label/Gaming'>Gaming</a></li>
+            <li><a href='/search/label/Deals'>Deals &amp; Alerts</a></li>
             <li><a href='/search/label/Reddit'>Reddit Stories</a></li>
           </ul>
         </div>
