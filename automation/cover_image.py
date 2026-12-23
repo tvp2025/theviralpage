@@ -13,6 +13,8 @@ CATEGORY_PALETTES = {
     "Trends": ((15, 23, 42), (239, 68, 68), (249, 115, 22)),
     "Movies": ((30, 27, 75), (217, 70, 239), (99, 102, 241)),
     "Technology": ((15, 23, 42), (37, 99, 235), (6, 182, 212)),
+    "Gaming": ((17, 24, 39), (16, 185, 129), (139, 92, 246)),
+    "Deals": ((15, 23, 42), (245, 158, 11), (239, 68, 68)),
     "Reddit": ((28, 25, 23), (249, 115, 22), (234, 179, 8)),
 }
 
@@ -20,6 +22,8 @@ CATEGORY_FALLBACK_QUERIES = {
     "Trends": ("social media smartphone", "concert crowd"),
     "Movies": ("movie theater", "film production"),
     "Technology": ("smartphone technology", "computer circuit"),
+    "Gaming": ("video game controller", "gaming setup"),
+    "Deals": ("laptop shopping desk", "smartphone laptop"),
     "Reddit": ("laptop keyboard coffee", "community discussion"),
 }
 

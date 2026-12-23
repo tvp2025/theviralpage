@@ -17,8 +17,8 @@ Write an engaging, original, AdSense-policy-compliant article explaining a curre
 
 Rules:
 1. Return ONLY valid JSON with keys: "title", "meta_description", "category", "labels", "image_keywords", "html_body".
-2. "category" must be one of: "Trends", "Movies", "Technology", "Reddit".
-3. "labels" must be an array of 2-3 short labels including the category and "Article".
+2. "category" must be one of: "Trends", "Movies", "Technology", "Gaming", "Deals", "Reddit".
+3. "labels" must be an array of 1-2 specific topic labels matching the story (e.g. ["Gaming", "Trends"] or ["Deals", "Technology"]). Do NOT include generic labels like "Article".
 4. "image_keywords" must be an array of 2 short 2-3 word photo search phrases (e.g. ["Leanne Morgan", "college football stadium"]) suitable for Wikimedia/Wikipedia photography.
 5. "html_body" must be clean semantic HTML using ONLY: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <a>.
 6. Structure "html_body" with 4 clear sections:
@@ -26,7 +26,7 @@ Rules:
    - <h2>Why It's Going Viral</h2>
    - <h2>Key Context &amp; Takeaways</h2> (include a <ul> bullet list)
    - <h2>What People Are Saying</h2> (end with a brief question inviting readers to share their thoughts in the comments)
-7. Include 1 natural internal link in the prose to a relevant topic hub on theviralpage.com (e.g. <a href="https://www.theviralpage.com/search/label/Trends">latest viral trends</a>, <a href="https://www.theviralpage.com/search/label/Movies">movie and entertainment updates</a>, <a href="https://www.theviralpage.com/search/label/Technology">trending tech stories</a>, or <a href="https://www.theviralpage.com/search/label/Reddit">viral Reddit discussions</a>).
+7. Include 1 natural internal link in the prose to a relevant topic hub on theviralpage.com (e.g. <a href="https://www.theviralpage.com/search/label/Trends">latest viral trends</a>, <a href="https://www.theviralpage.com/search/label/Movies">movie and entertainment updates</a>, <a href="https://www.theviralpage.com/search/label/Technology">trending tech stories</a>, <a href="https://www.theviralpage.com/search/label/Gaming">gaming news</a>, <a href="https://www.theviralpage.com/search/label/Deals">top tech deals and alerts</a>, or <a href="https://www.theviralpage.com/search/label/Reddit">viral Reddit discussions</a>).
 8. Target 450-650 words. Keep tone informative, lively, and family-friendly / advertiser-safe.
 9. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
 """
@@ -237,7 +237,7 @@ def build_template_fallback(topic: TrendTopic) -> dict:
         "title": topic.title,
         "meta_description": f"Why {topic.title} is trending today and what you need to know.",
         "category": topic.category,
-        "labels": ["Article", topic.category],
+        "labels": [topic.category],
         "image_keywords": [topic.title, topic.category],
         "html_body": body,
     }
@@ -272,9 +272,13 @@ def generate_article(
 
     title = str(raw_data.get("title") or topic.title).strip()
     category = str(raw_data.get("category") or topic.category).strip()
-    labels = [str(lbl).strip() for lbl in raw_data.get("labels", ["Article", category]) if str(lbl).strip()]
+    labels = [
+        str(lbl).strip()
+        for lbl in raw_data.get("labels", [category])
+        if str(lbl).strip() and str(lbl).strip().lower() != "article"
+    ]
     if category not in labels:
-        labels.append(category)
+        labels.insert(0, category)
 
     body_html = sanitize_html_body(str(raw_data.get("html_body") or ""))
     if topic.youtube_video_id:

@@ -61,6 +61,7 @@ def prepare_daily_posts(config: Config) -> list[dict]:
         staged.append(
             {
                 "topic_title": topic.title,
+                "reference_url": topic.reference_url,
                 "source": topic.source,
                 "article": {
                     "title": article.title,
@@ -91,6 +92,7 @@ def publish_staged_posts(staged: list[dict], config: Config) -> int:
             {
                 "title": article.title,
                 "topic_title": item["topic_title"],
+                "reference_url": item.get("reference_url", ""),
                 "category": article.category,
                 "source": item["source"],
                 "mode": result.mode,

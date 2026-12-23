@@ -91,13 +91,32 @@ REDDIT_SOURCES = (
     ("popculturechat", "Trends"),
     ("OutOfTheLoop", "Reddit"),
     ("movies", "Movies"),
+    ("gaming", "Gaming"),
     ("technology", "Technology"),
 )
 
 NEWS_RSS_SOURCES = (
     ("https://www.theverge.com/rss/index.xml", "The Verge", "Technology"),
+    ("https://www.pcgamer.com/rss/", "PC Gamer", "Gaming"),
     ("https://variety.com/feed/", "Variety", "Movies"),
     ("https://deadline.com/feed/", "Deadline", "Movies"),
+)
+
+STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "here", "heres",
+    "how", "in", "into", "is", "it", "its", "more", "now", "of", "off", "on", "or",
+    "over", "select", "than", "that", "the", "this", "to", "what", "why", "with", "you",
+    "need", "know", "get", "new", "all",
+}
+
+DEALS_KEYWORDS = (
+    "percent off", "% off", "price cut", "cuts", "slashes", "record-low", "record low",
+    "discount", "deal", "sale", "settlement", "claim", "cheaper", "cheap", "save ",
+)
+
+GAMING_KEYWORDS = (
+    "gta", "fortnite", "playstation", "xbox", "nintendo", "switch", "steam", "pc gamer",
+    "indie game", "aaa game", "video game", "gaming", "esports", "rpg",
 )
 
 
@@ -142,6 +161,23 @@ def normalize_topic_key(text: str) -> str:
     return " ".join(cleaned.split())
 
 
+def _significant_tokens(text: str) -> set[str]:
+    """Return meaningful non-stopword tokens for duplicate comparison."""
+    tokens = set(normalize_topic_key(text).split())
+    filtered = {t for t in tokens if t not in STOPWORDS and len(t) > 1}
+    return filtered or tokens
+
+
+def infer_topic_category(title: str, summary: str = "", default_category: str = "Trends") -> str:
+    """Route deals/settlements and gaming stories into their dedicated categories."""
+    combined = f"{title} {summary}".lower()
+    if any(kw in combined for kw in DEALS_KEYWORDS):
+        return "Deals"
+    if any(kw in combined for kw in GAMING_KEYWORDS):
+        return "Gaming"
+    return default_category
+
+
 def is_adsense_safe(text: str) -> bool:
     """Return False if the topic contains policy-risky keywords."""
     lowered = text.lower()
@@ -169,16 +205,17 @@ def niche_relevance_boost(title: str, summary: str = "") -> float:
 
 
 def is_duplicate_topic(candidate: str, existing_titles: Iterable[str]) -> bool:
-    """Check exact or high-overlap token similarity against existing posts."""
-    cand_tokens = set(normalize_topic_key(candidate).split())
+    """Check exact or high-overlap significant token similarity against existing posts."""
+    cand_tokens = _significant_tokens(candidate)
     if not cand_tokens:
         return True
     for existing in existing_titles:
-        existing_tokens = set(normalize_topic_key(existing).split())
+        existing_tokens = _significant_tokens(existing)
         if not existing_tokens:
             continue
-        overlap = len(cand_tokens & existing_tokens) / max(1, min(len(cand_tokens), len(existing_tokens)))
-        if overlap >= 0.7:
+        shared = cand_tokens & existing_tokens
+        overlap = len(shared) / max(1, min(len(cand_tokens), len(existing_tokens)))
+        if overlap >= 0.55 or (len(shared) >= 3 and overlap >= 0.5):
             return True
     return False
 
@@ -380,11 +417,27 @@ def fetch_existing_blog_titles(blog_url: str, timeout: int = 15) -> list[str]:
 
 
 def load_local_history(history_path: Path) -> list[str]:
-    """Load previously published topic titles from local JSON history."""
+    """Load previously published post and topic titles from local JSON history."""
+    titles, _ = load_local_history_records(history_path)
+    return titles
+
+
+def load_local_history_records(history_path: Path) -> tuple[list[str], set[str]]:
+    """Load previously published titles (`title` + `topic_title`) and `reference_url`s."""
     if not history_path.exists():
-        return []
+        return [], set()
     data = json.loads(history_path.read_text(encoding="utf-8"))
-    return [item.get("title", "") for item in data.get("posts", []) if item.get("title")]
+    titles: list[str] = []
+    urls: set[str] = set()
+    for item in data.get("posts", []):
+        for key in ("title", "topic_title"):
+            val = str(item.get(key, "")).strip()
+            if val:
+                titles.append(val)
+        ref = str(item.get("reference_url", "")).strip().rstrip("/")
+        if ref:
+            urls.add(ref)
+    return titles, urls
 
 
 def save_local_history(history_path: Path, entries: list[dict]) -> None:
@@ -412,7 +465,7 @@ def discover_topics(
         except Exception:
             continue
 
-    existing_titles: list[str] = load_local_history(history_path)
+    existing_titles, existing_urls = load_local_history_records(history_path)
     try:
         existing_titles.extend(fetch_existing_blog_titles(blog_url))
     except Exception:
@@ -420,6 +473,7 @@ def discover_topics(
 
     selected: list[TrendTopic] = []
     seen_titles = list(existing_titles)
+    seen_urls = set(existing_urls)
     ranked = sorted(
         candidates,
         key=lambda t: t.score + niche_relevance_boost(t.title, t.summary),
@@ -432,10 +486,27 @@ def discover_topics(
             continue
         if not is_relevant_viral_topic(topic.title, topic.summary):
             continue
+        norm_ref = topic.reference_url.strip().rstrip("/")
+        if norm_ref and norm_ref in seen_urls:
+            continue
         if is_duplicate_topic(topic.title, seen_titles):
             continue
+        routed_category = infer_topic_category(topic.title, topic.summary, default_category=topic.category)
+        if routed_category != topic.category:
+            topic = TrendTopic(
+                title=topic.title,
+                category=routed_category,
+                source=topic.source,
+                summary=topic.summary,
+                reference_url=topic.reference_url,
+                youtube_video_id=topic.youtube_video_id,
+                traffic_volume=topic.traffic_volume,
+                score=topic.score,
+            )
         selected.append(topic)
         seen_titles.append(topic.title)
+        if norm_ref:
+            seen_urls.add(norm_ref)
         if len(selected) >= limit:
             break
 
