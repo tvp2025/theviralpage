@@ -18,7 +18,9 @@ from automation.generator import _call_gemini, sanitize_html_body
 from automation.run_daily import run_daily
 from automation.trends import (
     TrendTopic,
+    discover_topics,
     extract_youtube_id,
+    infer_topic_category,
     is_adsense_safe,
     is_duplicate_topic,
     is_relevant_viral_topic,
@@ -46,6 +48,8 @@ class TestThemeAndPipeline(unittest.TestCase):
         self.assertIn("tvpRelatedGrid", raw)
         self.assertIn("datePublished", raw)
         self.assertIn("mainEntityOfPage", raw)
+        self.assertIn("/search/label/Gaming", raw)
+        self.assertIn("/search/label/Deals", raw)
         self.assertIn("https://www.tiktok.com/embed.js", raw)
         self.assertIn("<b:widget id='Blog1'", raw)
         self.assertIsNone(re.search(r"<script\b[^>]*/>", raw))
@@ -99,7 +103,34 @@ class TestThemeAndPipeline(unittest.TestCase):
         self.assertFalse(is_relevant_viral_topic("Live alle 15: Sassuolo-Parma, D'Aversa punta su Berardi"))
         self.assertFalse(is_relevant_viral_topic("Watch Bundesliga: Bayern Munich v Werder Bremen"))
         self.assertTrue(is_duplicate_topic("Lola Young Messy TikTok Trend", ["Lola Young: Messy TikTok Trend"]))
+        self.assertTrue(
+            is_duplicate_topic(
+                "Amazon is now knocking more than 80 percent off select streaming services",
+                ["Amazon Cuts Streaming Prices by Over 80%: How to Get AMC+, Starz, and More for Cheap"],
+            )
+        )
+        self.assertEqual(infer_topic_category("Amazon Cuts Streaming Prices by Over 80%", "", "Technology"), "Deals")
+        self.assertEqual(infer_topic_category("Of course AI can’t make GTA VI", "", "Technology"), "Gaming")
+        self.assertNotIn("New Sci-Fi Movie Trailer", ["Lola Young Messy TikTok Trend"])
         self.assertFalse(is_duplicate_topic("New Sci-Fi Movie Trailer", ["Lola Young Messy TikTok Trend"]))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            hist = Path(tmp) / "history.json"
+            hist.write_text(
+                '{"posts": [{"title": "Amazon Cuts Streaming Prices", "topic_title": "Amazon 80 off", "reference_url": "https://www.theverge.com/deal-1"}]}',
+                encoding="utf-8",
+            )
+            cands = [
+                TrendTopic(title="Totally Different Rewritten Headline", category="Deals", source="The Verge", reference_url="https://www.theverge.com/deal-1", score=95.0),
+                TrendTopic(title="Fresh Gaming Release Trailer", category="Gaming", source="PC Gamer", reference_url="https://www.pcgamer.com/new-1", score=80.0),
+            ]
+            with patch("automation.trends.fetch_google_trends", return_value=cands), \
+                 patch("automation.trends.fetch_reddit_trends", return_value=[]), \
+                 patch("automation.trends.fetch_news_rss_trends", return_value=[]), \
+                 patch("automation.trends.fetch_existing_blog_titles", return_value=[]):
+                picked = discover_topics("https://www.theviralpage.com", hist, limit=5)
+            self.assertEqual(len(picked), 1)
+            self.assertEqual(picked[0].title, "Fresh Gaming Release Trailer")
 
     def test_reddit_listing_skips_nsfw_and_stickied(self) -> None:
         payload = {
