@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import html
 import json
 import re
+import time
 from typing import Optional
 
 import requests
@@ -101,6 +102,28 @@ def _discover_gemini_model(api_key: str, timeout: int = 15) -> str:
     raise ValueError("No active Gemini generateContent model found for this API key.")
 
 
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+
+
+def _post_gemini_generate(
+    model_name: str,
+    headers: dict,
+    payload: dict,
+    timeout: int,
+) -> tuple[Optional[str], Optional[requests.Response], Optional[Exception]]:
+    """Attempt one Gemini generateContent call, returning `(text, response, exception)`."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+    try:
+        resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+    except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+        return None, None, exc
+
+    if resp.status_code == 404 or resp.status_code in RETRYABLE_STATUS_CODES:
+        return None, resp, None
+    resp.raise_for_status()
+    return resp.json()["candidates"][0]["content"]["parts"][0]["text"], resp, None
+
+
 def _call_gemini(prompt: str, config: Config, timeout: int = 120) -> str:
     headers = {
         "Content-Type": "application/json",
@@ -122,29 +145,49 @@ def _call_gemini(prompt: str, config: Config, timeout: int = 120) -> str:
 
     last_resp: Optional[requests.Response] = None
     last_exc: Optional[Exception] = None
-    for model_name in models_to_try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-        try:
-            resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
-        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
-            last_exc = exc
-            continue
-        if resp.status_code == 404:
-            last_resp = resp
-            continue
-        resp.raise_for_status()
-        return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+    saw_transient = False
 
-    # Dynamic discovery if all known defaults returned 404 or timed out
-    discovered = _discover_gemini_model(config.gemini_api_key, timeout=20)
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{discovered}:generateContent"
-    resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
-    if resp.status_code == 404 and last_resp is not None:
+    for attempt in range(2):
+        for model_name in models_to_try:
+            text, resp, exc = _post_gemini_generate(model_name, headers, payload, timeout)
+            if text is not None:
+                return text
+            if exc is not None:
+                last_exc = exc
+                saw_transient = True
+            elif resp is not None:
+                last_resp = resp
+                if resp.status_code in RETRYABLE_STATUS_CODES:
+                    saw_transient = True
+
+        # Try dynamic model discovery on first pass if defaults returned 404 or timed out
+        if attempt == 0:
+            try:
+                discovered = _discover_gemini_model(config.gemini_api_key, timeout=20)
+                if discovered:
+                    text, resp, exc = _post_gemini_generate(discovered, headers, payload, timeout)
+                    if text is not None:
+                        return text
+                    if exc is not None:
+                        last_exc = exc
+                        saw_transient = True
+                    elif resp is not None:
+                        last_resp = resp
+                        if resp.status_code in RETRYABLE_STATUS_CODES:
+                            saw_transient = True
+            except Exception:
+                pass
+
+        if not saw_transient:
+            break
+        if attempt == 0:
+            time.sleep(5)
+
+    if last_resp is not None:
         last_resp.raise_for_status()
-    if resp.status_code == 404 and last_exc is not None:
+    if last_exc is not None:
         raise last_exc
-    resp.raise_for_status()
-    return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+    raise RuntimeError("Gemini generation failed without a response.")
 
 
 def _call_openai(prompt: str, config: Config, timeout: int = 45) -> str:
