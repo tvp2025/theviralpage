@@ -167,6 +167,30 @@ class TestThemeAndPipeline(unittest.TestCase):
             self.assertEqual(out, '{"title":"FastFallback"}')
             self.assertIn("gemini-3.6-flash:generateContent", mock_post.call_args.args[0])
 
+    def test_call_gemini_falls_back_and_retries_on_503(self) -> None:
+        r_503 = MagicMock(status_code=503)
+        r_ok = MagicMock(status_code=200)
+        r_ok.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "{\"title\":\"Recovered503\"}"}]}}]
+        }
+        cfg = Config(gemini_api_key="test-key", gemini_model="gemini-3.8-flash")
+        with patch("automation.generator.requests.post", side_effect=[r_503, r_ok]) as mock_post:
+            out = _call_gemini("hello", cfg)
+            self.assertEqual(out, '{"title":"Recovered503"}')
+            self.assertIn("gemini-3.6-flash:generateContent", mock_post.call_args.args[0])
+
+        r_503_all = MagicMock(status_code=503)
+        r_list = MagicMock(status_code=200)
+        r_list.json.return_value = {
+            "models": [{"name": "models/gemini-3.8-flash", "supportedGenerationMethods": ["generateContent"]}]
+        }
+        with patch("automation.generator.time.sleep") as mock_sleep, \
+             patch("automation.generator.requests.get", return_value=r_list), \
+             patch("automation.generator.requests.post", side_effect=[r_503_all, r_503_all, r_503_all, r_503_all, r_ok]):
+            out = _call_gemini("hello", cfg)
+            self.assertEqual(out, '{"title":"Recovered503"}')
+            mock_sleep.assert_called_once_with(5)
+
     def test_generate_cover_png_creates_1200x630_image(self) -> None:
         self.assertFalse(_is_photo_candidate_url("https://upload.wikimedia.org/Tennessee_Volunteers_logo.png"))
         self.assertFalse(_is_photo_candidate_url("https://upload.wikimedia.org/49ers_uniform.png"))
