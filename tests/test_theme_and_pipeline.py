@@ -50,6 +50,7 @@ class TestThemeAndPipeline(unittest.TestCase):
         self.assertIn("mainEntityOfPage", raw)
         self.assertIn("/search/label/Gaming", raw)
         self.assertIn("/search/label/Deals", raw)
+        self.assertNotIn("/search/label/Reddit", raw)
         self.assertIn("https://www.tiktok.com/embed.js", raw)
         self.assertIn("<b:widget id='Blog1'", raw)
         self.assertIsNone(re.search(r"<script\b[^>]*/>", raw))
@@ -83,7 +84,7 @@ class TestThemeAndPipeline(unittest.TestCase):
             <content type="html">&lt;p&gt;Check this clip https://www.youtube.com/watch?v=irVNGjRFZGk&lt;/p&gt;</content>
           </entry>
         </feed>"""
-        rss_topics = parse_reddit_rss(reddit_atom, subreddit="OutOfTheLoop", category="Reddit")
+        rss_topics = parse_reddit_rss(reddit_atom, subreddit="OutOfTheLoop", category="Trends")
         self.assertEqual(len(rss_topics), 1)
         self.assertEqual(rss_topics[0].youtube_video_id, "irVNGjRFZGk")
 
