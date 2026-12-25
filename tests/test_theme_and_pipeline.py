@@ -14,7 +14,7 @@ import requests
 
 from automation.config import Config
 from automation.cover_image import _is_photo_candidate_url, generate_cover_png, generate_gemini_cover
-from automation.generator import _call_gemini, sanitize_html_body
+from automation.generator import SYSTEM_PROMPT, _call_gemini, sanitize_html_body
 from automation.run_daily import run_daily
 from automation.trends import (
     TrendTopic,
@@ -163,6 +163,8 @@ class TestThemeAndPipeline(unittest.TestCase):
         self.assertIn("<h2>Headline</h2>", cleaned)
         self.assertNotIn("?utm_source=chatgpt.com", cleaned)
         self.assertNotIn("+1", cleaned)
+        self.assertIn("850-1,200 word", SYSTEM_PROMPT)
+        self.assertIn("UNIQUE, story-specific", SYSTEM_PROMPT)
 
     def test_call_gemini_falls_back_on_404_via_list_models(self) -> None:
         r_404 = MagicMock(status_code=404)
@@ -291,7 +293,7 @@ class TestThemeAndPipeline(unittest.TestCase):
             self.assertTrue(preview_file.exists())
             html_text = preview_file.read_text(encoding="utf-8")
             self.assertIn("Indie Film Sweeps Streaming Charts", html_text)
-            self.assertIn("Why It's Going Viral", html_text)
+            self.assertIn("Background Behind Indie Film Sweeps Streaming Charts", html_text)
             self.assertIn("https://www.youtube.com/embed/irVNGjRFZGk", html_text)
 
 
