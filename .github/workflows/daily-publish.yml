@@ -2,8 +2,8 @@ name: Daily Viral Page Publisher
 
 on:
   schedule:
-    # Checks every 4 hours for breaking trends (up to 6 runs/day)
-    - cron: "0 */4 * * *"
+    # Runs once daily at 13:00 UTC for steady, quality-first publishing
+    - cron: "0 13 * * *"
   workflow_dispatch:
     inputs:
       posts_per_day:
