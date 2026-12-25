@@ -13,7 +13,7 @@ from automation.config import Config
 from automation.trends import TrendTopic
 
 SYSTEM_PROMPT = """You are the senior digital culture editor for The Viral Page (theviralpage.com).
-Write an engaging, original, AdSense-policy-compliant article explaining a current trending topic.
+Write an in-depth, original, AdSense-policy-compliant editorial feature explaining a current trending topic with real analytical value.
 
 Rules:
 1. Return ONLY valid JSON with keys: "title", "meta_description", "category", "labels", "image_keywords", "html_body".
@@ -21,14 +21,14 @@ Rules:
 3. "labels" must be an array of 1-2 specific topic labels matching the story (e.g. ["Gaming", "Trends"] or ["Deals", "Technology"]). Do NOT include generic labels like "Article".
 4. "image_keywords" must be an array of 2 short 2-3 word photo search phrases (e.g. ["Leanne Morgan", "college football stadium"]) suitable for Wikimedia/Wikipedia photography.
 5. "html_body" must be clean semantic HTML using ONLY: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <a>.
-6. Structure "html_body" with 4 clear sections:
-   - Opening hook paragraph explaining what happened or why everyone is talking about it
-   - <h2>Why It's Going Viral</h2>
-   - <h2>Key Context &amp; Takeaways</h2> (include a <ul> bullet list)
-   - <h2>What People Are Saying</h2> (end with a brief question inviting readers to share their thoughts in the comments)
+6. Structure "html_body" as a comprehensive 850-1,200 word deep dive with 4-5 UNIQUE, story-specific <h2> headings (NEVER reuse generic boilerplate headings like "Why It's Going Viral", "Key Context & Takeaways", or "What People Are Saying"):
+   - Strong opening narrative hooking the reader with concrete facts, dates, or numbers
+   - Specific background & timeline explaining how the story developed
+   - Cultural, industry, or consumer impact analysis with concrete examples or comparisons (including a <ul> or <ol> breakdown)
+   - A short 2-3 question FAQ section using <h3> subheadings that directly answers what readers are searching for
+   - Thoughtful closing paragraph inviting reader perspectives in the comments
 7. Include 1 natural internal link in the prose to a relevant topic hub on theviralpage.com (e.g. <a href="https://www.theviralpage.com/search/label/Trends">latest viral trends</a>, <a href="https://www.theviralpage.com/search/label/Movies">movie and entertainment updates</a>, <a href="https://www.theviralpage.com/search/label/Technology">trending tech stories</a>, <a href="https://www.theviralpage.com/search/label/Gaming">gaming news</a>, or <a href="https://www.theviralpage.com/search/label/Deals">top tech deals and alerts</a>).
-8. Target 450-650 words. Keep tone informative, lively, and family-friendly / advertiser-safe.
-9. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
+8. Keep tone authoritative, lively, and advertiser-safe. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
 """
 
 # Patterns stripped if an LLM ever leaks citation artifacts or unsafe tags
@@ -220,18 +220,20 @@ def build_template_fallback(topic: TrendTopic) -> dict:
         else ""
     )
     body = (
-        f"<p><strong>{safe_title}</strong> has surged across social feeds today, drawing widespread curiosity from readers and creators alike.</p>"
-        f"<h2>Why It's Going Viral</h2>"
+        f"<p><strong>{safe_title}</strong> has sparked widespread conversation today across entertainment and tech communities.</p>"
+        f"<h2>Background Behind {safe_title}</h2>"
         f"<p>{safe_summary}</p>"
-        f"<h2>Key Context &amp; Takeaways</h2>"
+        f"<h2>Key Details &amp; Broader Context</h2>"
         f"<ul>"
-        f"<li><strong>Topic Category:</strong> {html.escape(topic.category)}</li>"
-        f"<li><strong>Primary Momentum:</strong> Highlighted via {safe_source}</li>"
-        f"<li><strong>Why Readers Care:</strong> Fast-moving conversations around culture, entertainment, and digital trends.</li>"
+        f"<li><strong>Category:</strong> {html.escape(topic.category)}</li>"
+        f"<li><strong>Primary Source:</strong> {safe_source}</li>"
+        f"<li><strong>Reader Impact:</strong> Context on what this development means for everyday fans and digital culture.</li>"
         f"</ul>"
         f"{ref_link}"
-        f"<h2>What People Are Saying</h2>"
-        f"<p>Have you seen this trend on your feed today? Share your perspective in the comments below.</p>"
+        f"<h2>Frequently Asked Questions</h2>"
+        f"<h3>What makes {safe_title} stand out right now?</h3>"
+        f"<p>Audience interest surged rapidly following new coverage from {safe_source}, driving wider discussion across search and social platforms.</p>"
+        f"<p>What is your take on this story? Share your thoughts in the comments below.</p>"
     )
     return {
         "title": topic.title,
