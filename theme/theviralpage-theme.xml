@@ -31,16 +31,16 @@
   <script async='async' crossorigin='anonymous' src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX'></script>
   -->
 
-  <!-- GOOGLE ANALYTICS 4 (GA4): Replace G-XXXXXXXXXX with your Measurement ID -->
-  <!--
-  <script async='async' src='https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX'></script>
-  <script>
+  <!-- Google Analytics 4 (GA4) -->
+  <script async='async' src='https://www.googletagmanager.com/gtag/js?id=G-C8785H3DX6'></script>
+  <script type='text/javascript'>
+  //<![CDATA[
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    gtag('config', 'G-XXXXXXXXXX');
+    gtag('config', 'G-C8785H3DX6');
+  //]]>
   </script>
-  -->
 
   <!-- WebSite JSON-LD Structured Data for SEO (BlogPosting is emitted in postFull with full post fields) -->
   <b:if cond='data:blog.pageType != &quot;item&quot;'>
