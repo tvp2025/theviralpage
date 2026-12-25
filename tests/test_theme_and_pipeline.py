@@ -51,6 +51,7 @@ class TestThemeAndPipeline(unittest.TestCase):
         self.assertIn("/search/label/Gaming", raw)
         self.assertIn("/search/label/Deals", raw)
         self.assertNotIn("/search/label/Reddit", raw)
+        self.assertIn("https://www.googletagmanager.com/gtag/js?id=G-C8785H3DX6", raw)
         self.assertIn("https://www.tiktok.com/embed.js", raw)
         self.assertIn("<b:widget id='Blog1'", raw)
         self.assertIsNone(re.search(r"<script\b[^>]*/>", raw))
