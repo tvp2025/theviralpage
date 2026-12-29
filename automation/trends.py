@@ -49,6 +49,21 @@ OFF_NICHE_KEYWORDS = (
     "fantasy premier league",
     "live alle",
     "punta su",
+    "moneyline",
+    "parlay",
+    "against the spread",
+    "premier league",
+    "champions league",
+    "boston celtics",
+    "trail blazers",
+    "washington wizards",
+    "miami heat",
+    "philadelphia eagles",
+)
+
+OFF_NICHE_REGEX = re.compile(
+    r"\b(?:odds|prediction|predictions|nba|nfl|mlb|nhl|ncaa|cfb|cfp|epl|ufc)\b",
+    re.IGNORECASE,
 )
 
 NON_ENGLISH_MARKERS = (
@@ -188,6 +203,8 @@ def is_relevant_viral_topic(title: str, summary: str = "") -> bool:
     """Keep English viral culture, entertainment, tech, and community stories; skip routine sports/non-English items."""
     combined = f" {title} {summary} ".lower()
     if any(bad in combined for bad in OFF_NICHE_KEYWORDS):
+        return False
+    if OFF_NICHE_REGEX.search(combined):
         return False
     if any(marker in combined for marker in NON_ENGLISH_MARKERS):
         return False
