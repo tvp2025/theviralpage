@@ -17,18 +17,20 @@ Write an in-depth, original, AdSense-policy-compliant editorial feature explaini
 
 Rules:
 1. Return ONLY valid JSON with keys: "title", "meta_description", "category", "labels", "image_keywords", "html_body".
-2. "category" must be one of: "Trends", "Movies", "Technology", "Gaming", "Deals".
-3. "labels" must be an array of 1-2 specific topic labels matching the story (e.g. ["Gaming", "Trends"] or ["Deals", "Technology"]). Do NOT include generic labels like "Article".
-4. "image_keywords" must be an array of 2 short 2-3 word photo search phrases (e.g. ["Leanne Morgan", "college football stadium"]) suitable for Wikimedia/Wikipedia photography.
-5. "html_body" must be clean semantic HTML using ONLY: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <a>.
-6. Structure "html_body" as a comprehensive 850-1,200 word deep dive with 4-5 UNIQUE, story-specific <h2> headings (NEVER reuse generic boilerplate headings like "Why It's Going Viral", "Key Context & Takeaways", or "What People Are Saying"):
+2. "title" should be 50-65 characters with the primary search keyword near the front; never use double quotes (use single quotes if needed).
+3. "meta_description" must be 135-155 characters, summarizing the core answer/angle with the primary keyword for high search click-through rate.
+4. "category" must be one of: "Trends", "Movies", "Technology", "Gaming", "Deals".
+5. "labels" must be an array of 1-2 specific topic labels matching the story (e.g. ["Gaming", "Trends"] or ["Deals", "Technology"]). Do NOT include generic labels like "Article".
+6. "image_keywords" must be an array of 2 short 2-3 word photo search phrases (e.g. ["Leanne Morgan", "college football stadium"]) suitable for Wikimedia/Wikipedia photography.
+7. "html_body" must be clean semantic HTML using ONLY: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <a>.
+8. Structure "html_body" as a comprehensive 850-1,200 word deep dive with 4-5 UNIQUE, story-specific <h2> headings (NEVER reuse generic boilerplate headings like "Why It's Going Viral", "Key Context & Takeaways", or "What People Are Saying"):
    - Strong opening narrative hooking the reader with concrete facts, dates, or numbers
    - Specific background & timeline explaining how the story developed
    - Cultural, industry, or consumer impact analysis with concrete examples or comparisons (including a <ul> or <ol> breakdown)
-   - A short 2-3 question FAQ section using <h3> subheadings that directly answers what readers are searching for
+   - A search-intent FAQ <h2> section with 2-3 <h3> questions directly answering what readers search on Google (e.g., where to watch/buy, release timing, pricing, or key facts)
    - Thoughtful closing paragraph inviting reader perspectives in the comments
-7. Include 1 natural internal link in the prose to a relevant topic hub on theviralpage.com (e.g. <a href="https://www.theviralpage.com/search/label/Trends">latest viral trends</a>, <a href="https://www.theviralpage.com/search/label/Movies">movie and entertainment updates</a>, <a href="https://www.theviralpage.com/search/label/Technology">trending tech stories</a>, <a href="https://www.theviralpage.com/search/label/Gaming">gaming news</a>, or <a href="https://www.theviralpage.com/search/label/Deals">top tech deals and alerts</a>).
-8. Keep tone authoritative, lively, and advertiser-safe. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
+9. Include 1-2 natural contextual links in the prose: use relevant provided theviralpage.com article URLs when they fit naturally, plus a topic hub link (e.g. <a href="https://www.theviralpage.com/search/label/Trends">latest viral trends</a>, <a href="https://www.theviralpage.com/search/label/Movies">movie and entertainment updates</a>, <a href="https://www.theviralpage.com/search/label/Technology">trending tech stories</a>, <a href="https://www.theviralpage.com/search/label/Gaming">gaming news</a>, or <a href="https://www.theviralpage.com/search/label/Deals">top tech deals and alerts</a>).
+10. Keep tone authoritative, lively, and advertiser-safe. NEVER include raw citation artifacts, "+1" source tokens, "?utm_source=chatgpt.com", markdown backticks, or <h1> tags.
 """
 
 # Patterns stripped if an LLM ever leaks citation artifacts or unsafe tags
@@ -51,6 +53,73 @@ class GeneratedArticle:
     html_body: str
     cover_image_url: str = ""
     image_keywords: list[str] = ()  # type: ignore[assignment]
+
+
+def build_hero_figure_html(cover_image_url: str, title: str) -> str:
+    """Build an escaped, Core-Web-Vitals-friendly hero image figure block."""
+    escaped_url = html.escape(cover_image_url, quote=True)
+    escaped_alt = html.escape(title, quote=True)
+    return (
+        f'<figure class="post-hero-image">'
+        f'<img src="{escaped_url}" alt="{escaped_alt}" width="1200" height="630" '
+        f'loading="eager" fetchpriority="high"/>'
+        f"</figure>\n"
+    )
+
+
+def _derive_meta_description(raw_desc: str, body_html: str, fallback_title: str) -> str:
+    """Return a clean 140-158 char search description from LLM output or body text."""
+    candidate = re.sub(r"\s+", " ", raw_desc).strip()
+    if not candidate:
+        plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body_html)).strip()
+        candidate = html.unescape(plain) or fallback_title
+    if len(candidate) <= 158:
+        return candidate
+    clipped = candidate[:155].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    return f"{clipped}..."
+
+
+def pick_related_posts(
+    category: str,
+    title: str,
+    related_posts: Optional[list[dict]],
+    max_items: int = 2,
+) -> list[dict]:
+    """Select up to `max_items` related blog posts prioritizing matching category."""
+    if not related_posts:
+        return []
+    norm_title = title.strip().lower()
+    norm_cat = category.strip().lower()
+    candidates = [
+        item
+        for item in related_posts
+        if item.get("url")
+        and item.get("title")
+        and item["title"].strip().lower() != norm_title
+    ]
+    candidates.sort(
+        key=lambda item: 1 if str(item.get("category", "")).strip().lower() == norm_cat else 0,
+        reverse=True,
+    )
+    return candidates[:max_items]
+
+
+def inject_related_links(body_html: str, related_items: list[dict]) -> str:
+    """Ensure the article links to existing site posts for stronger internal SEO."""
+    if not related_items:
+        return body_html
+    if re.search(r"https?://(?:www\.)?theviralpage\.com/\d{4}/", body_html, re.IGNORECASE):
+        return body_html
+    anchors = [
+        f'<a href="{html.escape(item["url"], quote=True)}">{html.escape(item["title"])}</a>'
+        for item in related_items
+    ]
+    block = f'<p><strong>Related on The Viral Page:</strong> {" &bull; ".join(anchors)}</p>'
+    faq_match = re.search(r"<h2>[^<]*(?:FAQ|Frequently Asked)[^<]*</h2>", body_html, re.IGNORECASE)
+    if faq_match:
+        idx = faq_match.start()
+        return body_html[:idx] + block + "\n" + body_html[idx:]
+    return body_html + "\n" + block
 
 
 def sanitize_html_body(raw_html: str) -> str:
@@ -249,14 +318,26 @@ def generate_article(
     topic: TrendTopic,
     config: Config,
     cover_image_url: str = "",
+    related_posts: Optional[list[dict]] = None,
 ) -> GeneratedArticle:
     """Generate and sanitize a full HTML article for the given TrendTopic."""
+    candidate_links = pick_related_posts(topic.category, topic.title, related_posts, max_items=4)
+    related_prompt_lines = "\n".join(
+        f'- [{item.get("category", "Trends")}] {item["title"]}: {item["url"]}'
+        for item in candidate_links
+    )
+    related_section = (
+        f"\nRelevant existing articles on theviralpage.com you can link naturally in prose:\n{related_prompt_lines}\n"
+        if related_prompt_lines
+        else ""
+    )
     user_prompt = (
         f"Trending Topic: {topic.title}\n"
         f"Suggested Category: {topic.category}\n"
         f"Source: {topic.source}\n"
         f"Context Snippet: {topic.summary}\n"
         f"Reference URL: {topic.reference_url}\n"
+        f"{related_section}"
         "Write an original, engaging explainer article following all system rules."
     )
 
@@ -283,9 +364,11 @@ def generate_article(
         labels.insert(0, category)
 
     body_html = sanitize_html_body(str(raw_data.get("html_body") or ""))
+    picked_related = pick_related_posts(category, title, related_posts, max_items=2)
+    body_html = inject_related_links(body_html, picked_related)
     if topic.youtube_video_id:
-        yt_id = html.escape(topic.youtube_video_id)
-        safe_title = html.escape(title)
+        yt_id = html.escape(topic.youtube_video_id, quote=True)
+        safe_title = html.escape(title, quote=True)
         video_block = (
             f'\n<div class="video-embed-wrap">'
             f'<iframe allowfullscreen="allowfullscreen" loading="lazy" '
@@ -302,21 +385,15 @@ def generate_article(
             body_html = body_html + video_block
 
     if cover_image_url:
-        escaped_url = html.escape(cover_image_url)
-        escaped_alt = html.escape(title)
-        hero_figure = (
-            f'<figure class="post-hero-image">'
-            f'<img src="{escaped_url}" alt="{escaped_alt}" loading="eager"/>'
-            f"</figure>\n"
-        )
-        body_html = hero_figure + body_html
+        body_html = build_hero_figure_html(cover_image_url, title) + body_html
 
     raw_keywords = raw_data.get("image_keywords") or []
     image_keywords = [str(k).strip() for k in raw_keywords if str(k).strip()][:4]
+    meta_desc = _derive_meta_description(str(raw_data.get("meta_description") or ""), body_html, title)
 
     return GeneratedArticle(
         title=title,
-        meta_description=str(raw_data.get("meta_description") or "").strip()[:160],
+        meta_description=meta_desc,
         category=category,
         labels=labels[:5],
         html_body=body_html,

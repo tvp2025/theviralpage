@@ -3,16 +3,50 @@
 import argparse
 from dataclasses import replace
 from datetime import datetime, timezone
-import html
 import json
 from pathlib import Path
 import sys
 
+import requests
+
 from automation.config import Config
 from automation.cover_image import generate_cover_png, resolve_cover_image, slugify
-from automation.generator import GeneratedArticle, generate_article
+from automation.generator import GeneratedArticle, build_hero_figure_html, generate_article
 from automation.publisher import publish_article
 from automation.trends import discover_topics, save_local_history
+
+
+def fetch_related_blog_posts(blog_url: str, history_path: Path, max_results: int = 12) -> list[dict]:
+    """Fetch recent published post titles and URLs from Blogger feed or local history."""
+    posts: list[dict] = []
+    feed_url = f"{blog_url.rstrip('/')}/feeds/posts/default?alt=json&max-results={max_results}"
+    try:
+        resp = requests.get(feed_url, timeout=15)
+        if resp.ok:
+            for entry in resp.json().get("feed", {}).get("entry", []):
+                title = str(entry.get("title", {}).get("$t", "")).strip()
+                link = next(
+                    (l.get("href", "") for l in entry.get("link", []) if l.get("rel") == "alternate"),
+                    "",
+                )
+                cats = [str(c.get("term", "")).strip() for c in entry.get("category", []) if c.get("term")]
+                if title and link:
+                    posts.append({"title": title, "url": link, "category": cats[0] if cats else "Trends"})
+    except Exception:
+        pass
+    if posts:
+        return posts
+    if history_path.exists():
+        try:
+            hist = json.loads(history_path.read_text(encoding="utf-8"))
+            for item in reversed(hist.get("posts", [])):
+                url = str(item.get("url", "")).strip()
+                title = str(item.get("title", "")).strip()
+                if title and url.startswith("http"):
+                    posts.append({"title": title, "url": url, "category": str(item.get("category", "Trends"))})
+        except Exception:
+            pass
+    return posts[:max_results]
 
 
 def prepare_daily_posts(config: Config) -> list[dict]:
@@ -32,10 +66,16 @@ def prepare_daily_posts(config: Config) -> list[dict]:
         print("No new policy-safe trending topics found today.")
         return []
 
+    related_pool = fetch_related_blog_posts(config.blog_url, config.history_file)
     staged: list[dict] = []
     for topic in topics:
         slug = slugify(topic.title)
-        article = generate_article(topic=topic, config=config, cover_image_url="")
+        article = generate_article(
+            topic=topic,
+            config=config,
+            cover_image_url="",
+            related_posts=related_pool,
+        )
         cover_path = config.covers_dir / f"{slug}.png"
         cover_url, wrote_local = resolve_cover_image(
             title=article.title,
@@ -51,12 +91,7 @@ def prepare_daily_posts(config: Config) -> list[dict]:
 
         body_html = article.html_body
         if cover_url:
-            hero_figure = (
-                f'<figure class="post-hero-image">'
-                f'<img src="{html.escape(cover_url)}" alt="{html.escape(article.title)}" loading="eager"/>'
-                f"</figure>\n"
-            )
-            body_html = hero_figure + body_html
+            body_html = build_hero_figure_html(cover_url, article.title) + body_html
 
         staged.append(
             {
