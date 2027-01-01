@@ -4,14 +4,35 @@
 <head>
   <meta charset='utf-8'/>
   <meta content='width=device-width, initial-scale=1' name='viewport'/>
-  <meta content='max-image-preview:large' name='robots'/>
+  <b:if cond='data:blog.searchQuery or data:blog.pageType == &quot;archive&quot;'>
+    <meta content='noindex, follow, max-image-preview:large' name='robots'/>
+  <b:else/>
+    <meta content='index, follow, max-image-preview:large' name='robots'/>
+  </b:if>
   <b:include data='blog' name='all-head-content'/>
 
-  <!-- Clean Page Title -->
+  <!-- Clean, Concise Page Title for Higher SERP CTR -->
   <b:if cond='data:blog.pageType == &quot;index&quot;'>
-    <title><data:blog.title/> — Daily Viral Stories, Trends &amp; Entertainment</title>
+    <b:if cond='data:blog.searchLabel'>
+      <title><data:blog.searchLabel/> — Trending Stories &amp; Updates | The Viral Page</title>
+    <b:elseif cond='data:blog.pageName'/>
+      <title><data:blog.pageName/> | The Viral Page</title>
+    <b:else/>
+      <title>The Viral Page — Trending News, Movies, Tech &amp; Deals</title>
+    </b:if>
   <b:else/>
-    <title><data:blog.pageName/> | <data:blog.title/></title>
+    <title><data:blog.pageName/> | The Viral Page</title>
+  </b:if>
+
+  <!-- Meta Description Fallback When Per-Post Search Description Is Unset -->
+  <b:if cond='not data:blog.metaDescription'>
+    <b:if cond='data:view.description'>
+      <meta expr:content='data:view.description' name='description'/>
+    <b:elseif cond='data:blog.searchLabel'/>
+      <meta expr:content='&quot;Latest &quot; + data:blog.searchLabel + &quot; news, trending stories, guides, and updates on The Viral Page.&quot;' name='description'/>
+    <b:else/>
+      <meta content='Daily coverage of viral trends, movies and streaming guides, tech breakthroughs, gaming news, and curated deals on The Viral Page.' name='description'/>
+    </b:if>
   </b:if>
 
   <!-- Fallback Social Preview Image (only when post has no image) -->
@@ -1318,18 +1339,22 @@ img {
                 <script type='application/ld+json'>
                 {
                   "@context": "https://schema.org",
-                  "@type": "BlogPosting",
+                  "@type": "NewsArticle",
                   "mainEntityOfPage": {
                     "@type": "WebPage",
                     "@id": "<data:post.url/>"
                   },
-                  "headline": "<data:blog.pageName/>",
+                  "headline": "<data:post.title.jsonEscaped/>",
+                  "description": "<data:view.description.jsonEscaped/>",
                   "url": "<data:post.url/>",
                   "datePublished": "<data:post.timestampISO8601/>",
-                  "image": "<b:if cond='data:post.firstImageUrl'><data:post.firstImageUrl/><b:else/>https://raw.githubusercontent.com/tvp2025/theviralpage/main/assets/default-og.png</b:if>",
+                  "dateModified": "<data:post.timestampISO8601/>",
+                  "inLanguage": "en-US",
+                  "isAccessibleForFree": true,
+                  "image": ["<b:if cond='data:post.firstImageUrl'><data:post.firstImageUrl/><b:else/>https://raw.githubusercontent.com/tvp2025/theviralpage/main/assets/default-og.png</b:if>"],
                   "author": {
                     "@type": "Person",
-                    "name": "<b:if cond='data:post.author'><data:post.author/><b:else/>The Viral Page Editorial Team</b:if>"
+                    "name": "<b:if cond='data:post.author'><data:post.author.jsonEscaped/><b:else/>The Viral Page Editorial Team</b:if>"
                   },
                   "publisher": {
                     "@type": "Organization",
@@ -1341,12 +1366,44 @@ img {
                   }
                 }
                 </script>
+                <script type='application/ld+json'>
+                {
+                  "@context": "https://schema.org",
+                  "@type": "BreadcrumbList",
+                  "itemListElement": [
+                    {
+                      "@type": "ListItem",
+                      "position": 1,
+                      "name": "Home",
+                      "item": "<data:blog.homepageUrl/>"
+                    }<b:if cond='data:post.labels'><b:loop index='bi' values='data:post.labels' var='blabel'><b:if cond='data:bi == 0'>,
+                    {
+                      "@type": "ListItem",
+                      "position": 2,
+                      "name": "<data:blabel.name.jsonEscaped/>",
+                      "item": "<data:blabel.url/>"
+                    },
+                    {
+                      "@type": "ListItem",
+                      "position": 3,
+                      "name": "<data:post.title.jsonEscaped/>",
+                      "item": "<data:post.url/>"
+                    }</b:if></b:loop><b:else/>,
+                    {
+                      "@type": "ListItem",
+                      "position": 2,
+                      "name": "<data:post.title.jsonEscaped/>",
+                      "item": "<data:post.url/>"
+                    }</b:if>
+                  ]
+                }
+                </script>
               </b:if>
             </article>
 
             <!-- Related Stories Strip (boosts pages per session) -->
             <b:if cond='data:blog.pageType == &quot;item&quot;'>
-              <section aria-label='Up Next' class='tvp-related-wrap' expr:data-current-url='data:post.url' id='tvpRelatedWrap' style='display:none;'>
+              <section aria-label='Up Next' class='tvp-related-wrap' expr:data-current-label='data:post.labels.first.name' expr:data-current-url='data:post.url' id='tvpRelatedWrap' style='display:none;'>
                 <h2 class='tvp-related-heading'>
                   <span class='section-heading-accent'/>
                   <span>Up Next on The Viral Page</span>
@@ -1580,6 +1637,7 @@ img {
       var grid = document.getElementById('tvpRelatedGrid');
       if (!wrap || !grid) return;
       var currentUrl = (wrap.getAttribute('data-current-url') || window.location.href).replace(/^https?:/, '');
+      var currentLabel = (wrap.getAttribute('data-current-label') || '').toLowerCase();
 
       function extractThumb(entry) {
         var html = (entry.content && entry.content.$t) || '';
@@ -1593,21 +1651,25 @@ img {
         return '';
       }
 
-      fetch('/feeds/posts/default?alt=json&max-results=12')
+      fetch('/feeds/posts/default?alt=json&max-results=20')
         .then(function(r) { return r.ok ? r.json() : null; })
         .then(function(data) {
           if (!data || !data.feed || !data.feed.entry) return;
-          var cards = [];
-          for (var i = 0; i < data.feed.entry.length && cards.length < 3; i++) {
+          var all = [];
+          for (var i = 0; i < data.feed.entry.length; i++) {
             var e = data.feed.entry[i];
             var linkObj = (e.link || []).find(function(l) { return l.rel === 'alternate'; });
             if (!linkObj || !linkObj.href) continue;
             if (linkObj.href.replace(/^https?:/, '') === currentUrl) continue;
             var title = (e.title && e.title.$t) || 'Trending Story';
-            var cat = (e.category && e.category[0] && e.category[0].term) || 'Trending';
+            var cats = (e.category || []).map(function(c) { return c.term || ''; }).filter(Boolean);
+            var cat = cats[0] || 'Trending';
+            var labelMatch = currentLabel && cats.some(function(c) { return c.toLowerCase() === currentLabel; });
             var thumb = extractThumb(e);
-            cards.push({ title: title, url: linkObj.href, cat: cat, thumb: thumb });
+            all.push({ title: title, url: linkObj.href, cat: cat, thumb: thumb, labelMatch: labelMatch });
           }
+          all.sort(function(a, b) { return (b.labelMatch ? 1 : 0) - (a.labelMatch ? 1 : 0); });
+          var cards = all.slice(0, 3);
           if (!cards.length) return;
           cards.forEach(function(c) {
             var a = document.createElement('a');
