@@ -14,7 +14,13 @@ import requests
 
 from automation.config import Config
 from automation.cover_image import _is_photo_candidate_url, generate_cover_png, generate_gemini_cover
-from automation.generator import SYSTEM_PROMPT, _call_gemini, sanitize_html_body
+from automation.generator import (
+    SYSTEM_PROMPT,
+    _call_gemini,
+    build_hero_figure_html,
+    generate_article,
+    sanitize_html_body,
+)
 from automation.run_daily import run_daily
 from automation.trends import (
     TrendTopic,
@@ -47,6 +53,12 @@ class TestThemeAndPipeline(unittest.TestCase):
         self.assertIn("max-image-preview:large", raw)
         self.assertIn("tvpRelatedGrid", raw)
         self.assertIn("datePublished", raw)
+        self.assertIn("dateModified", raw)
+        self.assertIn('"@type": "NewsArticle"', raw)
+        self.assertIn('"@type": "BreadcrumbList"', raw)
+        self.assertIn("name='description'", raw)
+        self.assertIn("noindex, follow, max-image-preview:large", raw)
+        self.assertIn("| The Viral Page</title>", raw)
         self.assertIn("mainEntityOfPage", raw)
         self.assertIn("/search/label/Gaming", raw)
         self.assertIn("/search/label/Deals", raw)
@@ -169,6 +181,24 @@ class TestThemeAndPipeline(unittest.TestCase):
         self.assertNotIn("+1", cleaned)
         self.assertIn("850-1,200 word", SYSTEM_PROMPT)
         self.assertIn("UNIQUE, story-specific", SYSTEM_PROMPT)
+        self.assertIn("135-155 characters", SYSTEM_PROMPT)
+
+        hero = build_hero_figure_html("https://example.com/a.png", "Why 'Avengers' & \"Doomsday\" Soar")
+        self.assertIn('width="1200" height="630"', hero)
+        self.assertIn('fetchpriority="high"', hero)
+        self.assertIn("&#x27;Avengers&#x27;", hero)
+        self.assertIn("&quot;Doomsday&quot;", hero)
+
+        art = generate_article(
+            TrendTopic(title="Test Film Debut", category="Movies", source="Variety", summary="Big debut."),
+            Config(),
+            related_posts=[
+                {"title": "Past Tech Hit", "url": "https://www.theviralpage.com/2026/12/past-tech.html", "category": "Technology"},
+                {"title": "Past Movie Hit", "url": "https://www.theviralpage.com/2026/12/past-movie.html", "category": "Movies"},
+            ],
+        )
+        self.assertTrue(10 <= len(art.meta_description) <= 158)
+        self.assertIn("https://www.theviralpage.com/2026/12/past-movie.html", art.html_body)
 
     def test_call_gemini_falls_back_on_404_via_list_models(self) -> None:
         r_404 = MagicMock(status_code=404)
